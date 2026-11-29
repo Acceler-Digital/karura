@@ -145,10 +145,15 @@ test('--force は内容が異なる既存ファイルを上書きする', () => 
 
 test('同じ内容の既存ファイルは衝突にせず、再実行できる', () => {
   const dir = makeTempDir();
-  assert.equal(runKarura('init', dir).status, 0);
-  const result = runKarura('init', dir);
-  assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /^KARURA is ready!\n {3}Installed into /m);
+  const first = runKarura('init', dir);
+  assert.equal(first.status, 0, first.stderr);
+  assert.match(first.stdout, /^KARURA is ready!\n {3}Installed into /m);
+  // 書き込むものがなければ、導入済みであることを伝える
+  const second = runKarura('init', dir);
+  assert.equal(second.status, 0, second.stderr);
+  assert.match(second.stdout, /^KARURA is already installed\n {3}Nothing to change in /m);
+  assert.doesNotMatch(second.stdout, /KARURA is ready!/);
+  assert.match(second.stdout, /^ {7}\/d1-business-requirement-document$/m);
 });
 
 test('ファイルの位置にディレクトリがあると、--force を付けても止まる', () => {

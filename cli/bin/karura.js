@@ -78,6 +78,13 @@ function printNextSteps(targetDir) {
 }
 
 function printSummary(steps, targetDir) {
+  // 導入済みのフォルダで再実行し、書き込むものがなかったときは、導入したように見せない
+  if (steps.every((step) => step.action === 'skip')) {
+    console.log(`${decorate.emoji('✅')}${decorate.bold('KARURA is already installed')}`);
+    console.log(`   Nothing to change in ${targetDir}`);
+    printNextSteps(targetDir);
+    return;
+  }
   console.log(`${decorate.emoji('🎉')}${decorate.bold(decorate.accent('KARURA is ready!'))}`);
   console.log(`   Installed into ${targetDir}`);
   for (const step of steps) {
