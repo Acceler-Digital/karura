@@ -367,7 +367,7 @@ test('アニメーションは、色を使えて画面に収まる端末で、�
 });
 
 test('アニメーションはロゴを左から描き、最後のコマはアニメーションしないときと同じになる', () => {
-  const [logo] = readLogos(VERSION).filter((candidate) => candidate.fileName === 'logo.txt');
+  const logo = readLogos(VERSION).find((candidate) => candidate.fileName === 'logo.txt');
   const frames = animationFrames(logo, 'truecolor');
   assert.deepEqual(frames.at(-1), colorizeLogo(logo.lines, 'truecolor'));
   const visibleCount = (frame) => stripAnsi(frame.join('')).replace(/\s/g, '').length;
@@ -405,14 +405,16 @@ test('色を使える端末では、ロゴにグラデーションを掛け、�
   }
   assert.match(colorizeLogo(lines, 'truecolor')[0], /\x1b\[38;2;\d+;\d+;\d+m/);
   assert.match(colorizeLogo(lines, 'ansi256')[0], /\x1b\[38;5;\d+m/);
+});
 
+test('端末が使える色の数を、1677 万色・256 色・色なしに分ける', () => {
   assert.equal(detectColorMode({ getColorDepth: () => 24 }), 'truecolor');
   assert.equal(detectColorMode({ getColorDepth: () => 8 }), 'ansi256');
   assert.equal(detectColorMode({ getColorDepth: () => 4 }), 'none');
   assert.equal(detectColorMode({}), 'none');
 });
 
-test('同梱のロゴは、標準の 80 桁の端末ならどこでも表示できる', () => {
+test('同梱のロゴは、標準の 80 桁の端末ならどこでも表示できる', async () => {
   const logos = readLogos(VERSION);
   assert.ok(chooseLogo(logos, { columns: 80, symbols: false }), 'ASCII だけで 80 桁以内のロゴが要る');
   for (const logo of logos) {
@@ -424,9 +426,8 @@ test('同梱のロゴは、標準の 80 桁の端末ならどこでも表示で�
     assert.ok(logo.lines.every((line) => !line.includes('{version}')), logo.fileName);
   }
   const stream = fakeTerminal({ isTTY: true, columns: 200 });
-  return showBanner(VERSION, stream, { platform: 'darwin', env: {} }).then(() => {
-    assert.ok(stream.written.join('').includes(`v${VERSION}`));
-  });
+  await showBanner(VERSION, stream, { platform: 'darwin', env: {} });
+  assert.ok(stream.written.join('').includes(`v${VERSION}`));
 });
 
 test('--version はパッケージのバージョンを表示する', () => {

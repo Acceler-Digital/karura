@@ -1,8 +1,17 @@
-// 端末の機能(記号や色を表示できるか)を調べ、それに合わせて出力を飾る
+// 端末の機能(記号や色を表示できるか)を調べ、それに合わせて出力を飾る。飾りに使う配色も、ここで定める
 
 export const ANSI_RESET = '\x1b[0m';
+// ロゴに左上から右下へ掛けるグラデーションの色(RGB、左から順に)。ブランドの配色が決まったら差し替える。
+// ロゴに合わせてグレーを基調にし、右端にだけ控えめな赤茶を差す。
+// 白い背景でも黒い背景でも読めるよう、どの色も中間の明るさにして、両方とのコントラスト比を 3.5:1 以上にしている
+export const LOGO_GRADIENT = [
+  [125, 125, 128],
+  [135, 132, 132],
+  [150, 138, 132],
+  [180, 110, 85],
+];
 // 強調に使う色。ロゴのグラデーションの終わりの赤茶にそろえる
-const ACCENT_COLOR = [180, 110, 85];
+const ACCENT_COLOR = LOGO_GRADIENT.at(-1);
 
 /**
  * ブロック文字や絵文字などの記号を、崩さずに表示できる端末か。
@@ -49,7 +58,7 @@ export function createDecorator(stream = process.stdout, options = {}) {
     // 絵文字のあとに空白を 1 つ置く。表示できない端末では何も出さない
     emoji: (emoji) => (canShowEmoji ? `${emoji} ` : ''),
     bold: style('\x1b[1m', '\x1b[22m'),
-    accent: (text) => style(foregroundColor(ACCENT_COLOR, colorMode), '\x1b[39m')(text),
+    accent: style(foregroundColor(ACCENT_COLOR, colorMode), '\x1b[39m'),
     // 利用者が入力するコマンドは、水色で目立たせる
     command: style('\x1b[36m', '\x1b[39m'),
   };

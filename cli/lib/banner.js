@@ -1,5 +1,5 @@
 import fs from 'node:fs';
-import { ANSI_RESET, canDrawSymbols, detectColorMode, foregroundColor } from './terminal.js';
+import { ANSI_RESET, LOGO_GRADIENT, canDrawSymbols, detectColorMode, foregroundColor } from './terminal.js';
 
 // ロゴは cli/assets/ の logo*.txt に置く。端末で表示できるもののうち、幅に収まる最大のものを選ぶ。
 // - サイズ違いを足すときは、ファイルを置くだけでよい(例: 広い端末向けの logo-wide.txt)
@@ -16,15 +16,7 @@ const DEFAULT_COLUMNS = 80;
 
 // ロゴの各ファイルに書いているキャッチコピー。ロゴの中から見つけて、グラデーションを掛けずに薄く表示する
 const TAGLINE = 'Enterprise AI-Driven Development Framework';
-// ロゴに左上から右下へ掛けるグラデーションの色(RGB、左から順に)。ブランドの配色が決まったら差し替える。
-// ロゴに合わせてグレーを基調にし、右端にだけ控えめな赤茶を差す。
-// 白い背景でも黒い背景でも読めるよう、どの色も中間の明るさにして、両方とのコントラスト比を 3.5:1 以上にしている
-const GRADIENT_STOPS = [
-  [125, 125, 128],
-  [135, 132, 132],
-  [150, 138, 132],
-  [180, 110, 85],
-];
+// ロゴに掛けるグラデーションの色は、terminal.js の LOGO_GRADIENT で定める。
 // グラデーションの進み具合のうち、横方向が占める割合(残りは縦方向)
 const HORIZONTAL_WEIGHT = 0.8;
 const ANSI_DIM = '\x1b[2m';
@@ -96,14 +88,14 @@ export function chooseLogo(logos, { columns, symbols }) {
 
 // グラデーション上の位置 position(0〜1)の色を、RGB で返す
 function gradientColorAt(position) {
-  const scaled = Math.min(1, Math.max(0, position)) * (GRADIENT_STOPS.length - 1);
-  const index = Math.min(Math.floor(scaled), GRADIENT_STOPS.length - 2);
-  const from = GRADIENT_STOPS[index];
-  const to = GRADIENT_STOPS[index + 1];
+  const scaled = Math.min(1, Math.max(0, position)) * (LOGO_GRADIENT.length - 1);
+  const index = Math.min(Math.floor(scaled), LOGO_GRADIENT.length - 2);
+  const from = LOGO_GRADIENT[index];
+  const to = LOGO_GRADIENT[index + 1];
   return from.map((channel, i) => Math.round(channel + (to[i] - channel) * (scaled - index)));
 }
 
-// 光の帯に近いほど、色を白に寄せて明るくする。glow は 0〜1
+// 光の帯に近いほど、色を白に寄せて明るくする。glow は 0〜1 で、0 なら元の色のまま
 const brighten = (rgb, glow) => rgb.map((channel) => Math.round(channel + (255 - channel) * glow * glow));
 
 /**
@@ -133,9 +125,9 @@ export function colorizeLogo(lines, colorMode, { sweepFront = Infinity, taglineL
       const position =
         HORIZONTAL_WEIGHT * (column / Math.max(1, width - 1)) +
         (1 - HORIZONTAL_WEIGHT) * (row / Math.max(1, lines.length - 1));
-      const glow = 1 - (rowFront - column) / GLOW_WIDTH;
-      const rgb = glow > 0 ? brighten(gradientColorAt(position), glow) : gradientColorAt(position);
-      const color = foregroundColor(rgb, colorMode);
+      // 光の帯の中(先頭から GLOW_WIDTH 桁以内)だけ明るくする
+      const glow = Math.max(0, 1 - (rowFront - column) / GLOW_WIDTH);
+      const color = foregroundColor(brighten(gradientColorAt(position), glow), colorMode);
       // 同じ色が続くときは、エスケープシーケンスを繰り返さない
       if (color !== currentColor) colored += color;
       currentColor = color;
@@ -236,13 +228,14 @@ export async function showBanner(version, stream = process.stdout, options = {})
   if (!stream.isTTY) return;
   const logo = chooseTerminalLogo(version, stream, options);
   const colorMode = detectColorMode(stream);
+  // ロゴの前後に、空行を 1 行ずつ置く
+  stream.write('\n');
   if (logo && shouldAnimate(logo, colorMode, { rows: stream.rows, env: options.env })) {
-    stream.write('\n');
     await playAnimation(animationFrames(logo, colorMode), stream);
-    stream.write('\n');
-    return;
+  } else {
+    // どのロゴも収まらない狭い端末では、名前とキャッチコピーだけを出す
+    const lines = logo ? colorizeLogo(logo.lines, colorMode) : [`  KARURA  v${version}`, `  ${TAGLINE}`];
+    stream.write(lines.map((line) => `${line}\n`).join(''));
   }
-  // どのロゴも収まらない狭い端末では、名前とキャッチコピーだけを出す
-  const lines = logo ? colorizeLogo(logo.lines, colorMode) : [`  KARURA  v${version}`, `  ${TAGLINE}`];
-  stream.write(`\n${lines.join('\n')}\n\n`);
+  stream.write('\n');
 }

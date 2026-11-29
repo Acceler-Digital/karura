@@ -145,7 +145,7 @@ async function main(argv) {
   if (command === 'init') {
     if (commandArgs.length > 1) throw new UsageError('init takes at most one directory.');
     const [dir = '.'] = commandArgs;
-    return await runInit(dir, { force: options.force, dryRun: options['dry-run'] });
+    return runInit(dir, { force: options.force, dryRun: options['dry-run'] });
   }
   throw new UsageError(`Unknown command: ${command}`);
 }
