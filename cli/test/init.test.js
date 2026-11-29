@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
-import { canDrawBlockLogo, renderBanner } from '../lib/banner.js';
+import { canDrawSymbols, chooseLogo, colorizeLogo, detectColorMode, readLogos, renderBanner } from '../lib/banner.js';
 import { MANIFEST_FILE, PACKAGE_ROOT, VERSION, addMissing, listFilesToCopy } from '../lib/init.js';
 
 const KARURA_BIN = path.join(PACKAGE_ROOT, 'cli', 'bin', 'karura.js');
@@ -62,11 +62,12 @@ test('空のディレクトリに全ファイルを作成し、導入記録を�
   }
 });
 
-test('導入するとバナーと次の手順を表示し、ファイル数は表示しない', () => {
+test('導入すると次の手順を表示し、ファイル数は表示しない', () => {
   const dir = makeTempDir();
   const result = runKaruraWith({ cwd: dir }, 'init');
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /Enterprise AI-Driven Development Framework/);
+  // 出力が端末でないため、ロゴは表示しない
+  assert.doesNotMatch(result.stdout, /Enterprise AI-Driven Development Framework/);
   assert.match(result.stdout, /^ {7}claude$/m);
   assert.match(result.stdout, /^ {7}\/d1-business-requirement-document$/m);
   // 導入先がカレントディレクトリなら、移動のコマンドは出さない
@@ -284,26 +285,72 @@ test('ホームフォルダには導入しない', () => {
   assert.deepEqual(fs.readdirSync(homeDir), []);
 });
 
-test('記号を使ったロゴは、崩れずに表示できる端末でだけ使う', () => {
-  const wideTerminal = { isTTY: true, columns: 120 };
-  const mac = { platform: 'darwin', env: {} };
-  assert.equal(canDrawBlockLogo(wideTerminal, 80, mac), true);
-  assert.equal(canDrawBlockLogo({ isTTY: false }, 80, mac), true);
-  assert.equal(canDrawBlockLogo({ isTTY: true, columns: 60 }, 80, mac), false);
-  assert.equal(canDrawBlockLogo(wideTerminal, 80, { platform: 'win32', env: {} }), false);
-  assert.equal(canDrawBlockLogo(wideTerminal, 80, { platform: 'win32', env: { WT_SESSION: 'id' } }), true);
-  assert.equal(canDrawBlockLogo(wideTerminal, 80, { platform: 'win32', env: { TERM_PROGRAM: 'vscode' } }), true);
+test('記号は、崩さずに表示できる端末でだけ使う', () => {
+  assert.equal(canDrawSymbols({ platform: 'darwin', env: { TERM: 'xterm-256color', LANG: 'ja_JP.UTF-8' } }), true);
+  assert.equal(canDrawSymbols({ platform: 'linux', env: { LC_ALL: 'C.utf8', LANG: 'C' } }), true);
+  assert.equal(canDrawSymbols({ platform: 'darwin', env: { TERM: 'xterm-256color' } }), false);
+  assert.equal(canDrawSymbols({ platform: 'linux', env: { LANG: 'ja_JP.eucJP' } }), false);
+  assert.equal(canDrawSymbols({ platform: 'linux', env: { TERM: 'linux', LANG: 'C.UTF-8' } }), false);
+  assert.equal(canDrawSymbols({ platform: 'linux', env: { TERM: 'dumb', LANG: 'C.UTF-8' } }), false);
+  assert.equal(canDrawSymbols({ platform: 'win32', env: {} }), false);
+  assert.equal(canDrawSymbols({ platform: 'win32', env: { WT_SESSION: 'id' } }), true);
+  assert.equal(canDrawSymbols({ platform: 'win32', env: { TERM_PROGRAM: 'vscode' } }), true);
 });
 
-test('ロゴのバージョンの位置には、KARURA のバージョンが入る', () => {
-  const wideTerminal = { isTTY: true, columns: 200 };
-  for (const platform of ['darwin', 'win32']) {
-    const banner = renderBanner(VERSION, wideTerminal, { platform, env: {} });
-    assert.ok(banner.includes(`v${VERSION}`), platform);
-    assert.ok(!banner.includes('{version}'), platform);
+test('ロゴは、表示できるもののうち端末の幅に収まる最大のものを選ぶ', () => {
+  const wide = { fileName: 'logo-wide.txt', width: 110, asciiOnly: false };
+  const standard = { fileName: 'logo.txt', width: 77, asciiOnly: false };
+  const ascii = { fileName: 'logo-ascii.txt', width: 77, asciiOnly: true };
+  const logos = [ascii, standard, wide];
+  assert.equal(chooseLogo(logos, { columns: 200, symbols: true }), wide);
+  assert.equal(chooseLogo(logos, { columns: 110, symbols: true }), wide);
+  assert.equal(chooseLogo(logos, { columns: 109, symbols: true }), standard);
+  assert.equal(chooseLogo(logos, { columns: 200, symbols: false }), ascii);
+  assert.equal(chooseLogo(logos, { columns: 76, symbols: true }), null);
+});
+
+test('出力が端末でなければ、ロゴを表示しない', () => {
+  assert.equal(renderBanner(VERSION, { isTTY: false }), null);
+});
+
+test('どのロゴも収まらない狭い端末では、名前とキャッチコピーだけを表示する', () => {
+  const banner = renderBanner(VERSION, { isTTY: true, columns: 40 });
+  assert.equal(banner, `\n  KARURA  v${VERSION}\n  Enterprise AI-Driven Development Framework\n`);
+});
+
+test('色を使える端末では、ロゴにグラデーションを掛け、キャッチコピーは薄く表示する', () => {
+  const stripAnsi = (text) => text.replace(/\x1b\[[0-9;]*m/g, '');
+  const lines = ['  ##  ##', '  ######   Enterprise AI-Driven Development Framework  v1.0.0'];
+  assert.deepEqual(colorizeLogo(lines, 'none'), lines);
+  for (const colorMode of ['truecolor', 'ansi256']) {
+    const colored = colorizeLogo(lines, colorMode);
+    // 色を外せば元のロゴに戻る(位置がずれない)
+    assert.deepEqual(colored.map(stripAnsi), lines, colorMode);
+    assert.ok(colored.every((line) => line.endsWith('\x1b[0m')), colorMode);
+    assert.ok(colored[1].includes('\x1b[0m\x1b[2mEnterprise AI-Driven'), colorMode);
   }
-  // 記号を表示できない端末向けの版は、ASCII だけで描く
-  assert.match(renderBanner(VERSION, wideTerminal, { platform: 'win32', env: {} }), /^[\x00-\x7f]*$/);
+  assert.match(colorizeLogo(lines, 'truecolor')[0], /\x1b\[38;2;\d+;\d+;\d+m/);
+  assert.match(colorizeLogo(lines, 'ansi256')[0], /\x1b\[38;5;\d+m/);
+
+  assert.equal(detectColorMode({ getColorDepth: () => 24 }), 'truecolor');
+  assert.equal(detectColorMode({ getColorDepth: () => 8 }), 'ansi256');
+  assert.equal(detectColorMode({ getColorDepth: () => 4 }), 'none');
+  assert.equal(detectColorMode({}), 'none');
+});
+
+test('同梱のロゴは、標準の 80 桁の端末ならどこでも表示できる', () => {
+  const logos = readLogos(VERSION);
+  assert.ok(chooseLogo(logos, { columns: 80, symbols: false }), 'ASCII だけで 80 桁以内のロゴが要る');
+  for (const logo of logos) {
+    assert.ok(logo.lines.length > 0, logo.fileName);
+    // タブは端末によって幅が変わり、ロゴが崩れる
+    assert.ok(logo.lines.every((line) => !line.includes('\t')), logo.fileName);
+    // 文字コードの読み違いで壊れた文字(U+FFFD)が混じっていない
+    assert.ok(logo.lines.every((line) => !line.includes('\ufffd')), logo.fileName);
+    assert.ok(logo.lines.every((line) => !line.includes('{version}')), logo.fileName);
+  }
+  const banner = renderBanner(VERSION, { isTTY: true, columns: 200 }, { platform: 'darwin', env: {} });
+  assert.ok(banner.includes(`v${VERSION}`));
 });
 
 test('--version はパッケージのバージョンを表示する', () => {

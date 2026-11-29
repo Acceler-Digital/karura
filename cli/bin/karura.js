@@ -84,7 +84,8 @@ function printSummary(steps, targetDir) {
 }
 
 function runInit(dir, { force, dryRun }) {
-  console.log(renderBanner(VERSION));
+  const banner = renderBanner(VERSION);
+  if (banner) console.log(banner);
   const targetDir = path.resolve(dir);
   if (isHomeDirectory(targetDir)) {
     console.error('KARURA cannot be installed into your home directory: it would change Claude Code settings for every project.');
