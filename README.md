@@ -74,40 +74,6 @@ flowchart LR
 
 🟩 = 本リポジトリにスキルを収録しているフェーズ(フェーズ内の一部の成果物のみを含む)
 
-## 収録スキル
-
-本リポジトリに収録しているスキルは以下の通りです。導入したプロジェクトのClaude Codeで、スラッシュコマンドとして呼び出します。
-
-| フェーズ | 成果物 | スラッシュコマンド |
-| --- | --- | --- |
-| D1ビジネス要求 | ビジネス要件定義書(BRD) | `/d1-business-requirement-document` |
-| D1ビジネス要求 | アクター一覧 | `/d1-actor-list` |
-| D1ビジネス要求 | ドメイン定義書 | `/d1-domain-definition-document` |
-| D1ビジネス要求 | プロダクト要求仕様書(PRD) | `/d1-product-requirement-document` |
-| D1ビジネス要求 | ドメイン共通要求仕様書 | `/d1-domain-common-requirement-document` |
-| D1ビジネス要求 | ドメイン要求仕様書 | `/d1-domain-requirement-document` |
-| D1ビジネス要求 | ユーザーストーリー一覧 | `/d1-user-story-list` |
-| D1ビジネス要求 | ユースケース一覧 | `/d1-use-case-list` |
-| D1ビジネス要求 | 画面コンセプト集 | `/d1-screen-concepts` |
-| D2システム要件 | 機能一覧 | `/d2-function-list` |
-| D2システム要件 | 外部システム一覧 | `/d2-external-system-list` |
-| D2システム要件 | C4モデル レベル1(システムコンテキスト) | `/d2-c4-level1-system-context` |
-| D2システム要件 | C4モデル レベル1シーケンス | `/d2-c4-level1-sequences` |
-| D2システム要件 | 概念データモデル | `/d2-conceptual-data-model` |
-| D2システム要件 | 非機能要件 | `/d2-non-functional-requirements` |
-| D2システム要件 | 画面一覧 | `/d2-screen-list` |
-| D2システム要件 | 画面遷移図 | `/d2-screen-flow-diagram` |
-| D3システム設計 | C4モデル レベル2(コンテナ) | `/d3-c4-level2-container` |
-| D3システム設計 | C4モデル レベル2シーケンス | `/d3-c4-level2-sequences` |
-| D3システム設計 | アプリケーションアーキテクチャ | `/d3-application-architecture` |
-| D3システム設計 | ER図 | `/d3-er-diagram` |
-| D8テスト計画 | システムテスト計画書 | `/d8-system-test-plan` |
-| D9テスト設計 | テスト観点一覧 | `/d9-test-perspectives` |
-| D9テスト設計 | テスト仕様書 | `/d9-test-specification` |
-| D9テスト設計 | テストデータ要件定義書 | `/d9-test-data-requirements` |
-| D9テスト設計 | テストデータ作成ツール | `/d9-test-data-tool` |
-| (スキル作成) | 成果物スキル(SKILL.md・template.md)の作成・更新 | `/d0-create-artifact-skill` |
-
 ## ハンドブック
 
 KARURA全体の考え方と、各成果物の目的・作り込み/レビューの勘所は、リポジトリ直下の [handbook/](handbook/README.md) にまとめています。
