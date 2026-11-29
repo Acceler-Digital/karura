@@ -5,8 +5,17 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
-import { canDrawSymbols, chooseLogo, colorizeLogo, detectColorMode, readLogos, renderBanner } from '../lib/banner.js';
+import {
+  animationFrames,
+  chooseLogo,
+  colorizeLogo,
+  playAnimation,
+  readLogos,
+  shouldAnimate,
+  showBanner,
+} from '../lib/banner.js';
 import { MANIFEST_FILE, PACKAGE_ROOT, VERSION, addMissing, listFilesToCopy } from '../lib/init.js';
+import { canDrawSymbols, createDecorator, detectColorMode } from '../lib/terminal.js';
 
 const KARURA_BIN = path.join(PACKAGE_ROOT, 'cli', 'bin', 'karura.js');
 const TEST_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'karura-test-'));
@@ -130,7 +139,7 @@ test('同じ内容の既存ファイルは衝突にせず、再実行できる',
   assert.equal(runKarura('init', dir).status, 0);
   const result = runKarura('init', dir);
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /KARURA has been installed/);
+  assert.match(result.stdout, /^KARURA is ready!\n {3}Installed into /m);
 });
 
 test('ファイルの位置にディレクトリがあると、--force を付けても止まる', () => {
@@ -309,17 +318,82 @@ test('ロゴは、表示できるもののうち端末の幅に収まる最大�
   assert.equal(chooseLogo(logos, { columns: 76, symbols: true }), null);
 });
 
-test('出力が端末でなければ、ロゴを表示しない', () => {
-  assert.equal(renderBanner(VERSION, { isTTY: false }), null);
+test('端末に合わせて、絵文字と色で出力を飾る', () => {
+  const macTerminal = { platform: 'darwin', env: { LANG: 'ja_JP.UTF-8' } };
+  const plain = createDecorator({ isTTY: false }, macTerminal);
+  assert.equal(plain.emoji('\u{1F389}'), '');
+  assert.equal(plain.bold('text'), 'text');
+  assert.equal(plain.accent('text'), 'text');
+  assert.equal(plain.command('claude'), 'claude');
+
+  const colorful = createDecorator({ isTTY: true, getColorDepth: () => 24 }, macTerminal);
+  assert.equal(colorful.emoji('\u{1F389}'), '\u{1F389} ');
+  assert.equal(colorful.bold('text'), '\x1b[1mtext\x1b[22m');
+  assert.equal(colorful.accent('text'), '\x1b[38;2;230;120;20mtext\x1b[39m');
+  assert.equal(colorful.command('claude'), '\x1b[36mclaude\x1b[39m');
+
+  // 絵文字が崩れる Windows の従来のコンソールでは、色だけ付ける
+  const legacyConsole = createDecorator({ isTTY: true, getColorDepth: () => 24 }, { platform: 'win32', env: {} });
+  assert.equal(legacyConsole.emoji('\u{1F389}'), '');
+  assert.equal(legacyConsole.bold('text'), '\x1b[1mtext\x1b[22m');
 });
 
-test('どのロゴも収まらない狭い端末では、名前とキャッチコピーだけを表示する', () => {
-  const banner = renderBanner(VERSION, { isTTY: true, columns: 40 });
-  assert.equal(banner, `\n  KARURA  v${VERSION}\n  Enterprise AI-Driven Development Framework\n`);
+// write に渡された文字列を記録する、端末の代わり
+const fakeTerminal = (properties) => {
+  const written = [];
+  return { written, write: (text) => written.push(text), ...properties };
+};
+const stripAnsi = (text) => text.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
+
+test('出力が端末でなければ、ロゴを表示しない', async () => {
+  const stream = fakeTerminal({ isTTY: false });
+  await showBanner(VERSION, stream);
+  assert.deepEqual(stream.written, []);
+});
+
+test('どのロゴも収まらない狭い端末では、名前とキャッチコピーだけを表示する', async () => {
+  const stream = fakeTerminal({ isTTY: true, columns: 40 });
+  await showBanner(VERSION, stream);
+  assert.equal(stream.written.join(''), `\n  KARURA  v${VERSION}\n  Enterprise AI-Driven Development Framework\n\n`);
+});
+
+test('アニメーションは、色を使えて画面に収まる端末で、止められていないときだけ行う', () => {
+  const logo = { lines: Array(12).fill('##') };
+  assert.equal(shouldAnimate(logo, 'truecolor', { rows: 40, env: {} }), true);
+  assert.equal(shouldAnimate(logo, 'none', { rows: 40, env: {} }), false);
+  assert.equal(shouldAnimate(logo, 'truecolor', { rows: 13, env: {} }), false);
+  assert.equal(shouldAnimate(logo, 'truecolor', { rows: 40, env: { CI: 'true' } }), false);
+  assert.equal(shouldAnimate(logo, 'truecolor', { rows: 40, env: { KARURA_NO_ANIMATION: '1' } }), false);
+});
+
+test('アニメーションはロゴを左から描き、最後のコマはアニメーションしないときと同じになる', () => {
+  const [logo] = readLogos(VERSION).filter((candidate) => candidate.fileName === 'logo.txt');
+  const frames = animationFrames(logo, 'truecolor');
+  assert.deepEqual(frames.at(-1), colorizeLogo(logo.lines, 'truecolor'));
+  const visibleCount = (frame) => stripAnsi(frame.join('')).replace(/\s/g, '').length;
+  assert.ok(visibleCount(frames[0]) < visibleCount(frames.at(-1)));
+  for (const frame of frames) {
+    assert.equal(frame.length, logo.lines.length);
+    // 描きかけのコマでも、見えている文字はロゴと同じ位置にある
+    frame.forEach((line, row) => {
+      [...stripAnsi(line)].forEach((char, column) => {
+        if (char !== ' ') assert.equal(char, logo.lines[row][column]);
+      });
+    });
+  }
+});
+
+test('アニメーション中はカーソルを隠し、終わったら戻す', async () => {
+  const stream = fakeTerminal({ isTTY: true });
+  await playAnimation([['a'], ['b']], stream);
+  const output = stream.written.join('');
+  assert.ok(output.startsWith('\x1b[?25l'));
+  assert.ok(output.endsWith('\x1b[?25h'));
+  // 2 コマ目は、1 コマ目と同じ位置に描き直す
+  assert.match(output, /\x1b\[1A\rb\x1b\[K/);
 });
 
 test('色を使える端末では、ロゴにグラデーションを掛け、キャッチコピーは薄く表示する', () => {
-  const stripAnsi = (text) => text.replace(/\x1b\[[0-9;]*m/g, '');
   const lines = ['  ##  ##', '  ######   Enterprise AI-Driven Development Framework  v1.0.0'];
   assert.deepEqual(colorizeLogo(lines, 'none'), lines);
   for (const colorMode of ['truecolor', 'ansi256']) {
@@ -349,8 +423,10 @@ test('同梱のロゴは、標準の 80 桁の端末ならどこでも表示で�
     assert.ok(logo.lines.every((line) => !line.includes('\ufffd')), logo.fileName);
     assert.ok(logo.lines.every((line) => !line.includes('{version}')), logo.fileName);
   }
-  const banner = renderBanner(VERSION, { isTTY: true, columns: 200 }, { platform: 'darwin', env: {} });
-  assert.ok(banner.includes(`v${VERSION}`));
+  const stream = fakeTerminal({ isTTY: true, columns: 200 });
+  return showBanner(VERSION, stream, { platform: 'darwin', env: {} }).then(() => {
+    assert.ok(stream.written.join('').includes(`v${VERSION}`));
+  });
 });
 
 test('--version はパッケージのバージョンを表示する', () => {

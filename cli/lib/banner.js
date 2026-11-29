@@ -1,11 +1,12 @@
 import fs from 'node:fs';
+import { ANSI_RESET, canDrawSymbols, detectColorMode, foregroundColor } from './terminal.js';
 
 // ロゴは cli/assets/ の logo*.txt に置く。端末で表示できるもののうち、幅に収まる最大のものを選ぶ。
 // - サイズ違いを足すときは、ファイルを置くだけでよい(例: 広い端末向けの logo-wide.txt)
 // - ファイル中の {version} は、表示するときに KARURA のバージョンに置き換える
 //
 // ロゴは、ブロック文字(█ ▀ ▄)などの記号で描いた版と、ASCII だけで描いた版(logo*-ascii.txt)を、サイズごとに対で置く。
-// 記号は、端末によっては崩れたり表示できなかったりする(どの端末かは canDrawSymbols を参照)。
+// 記号は、端末によっては崩れたり表示できなかったりする(どの端末かは terminal.js の canDrawSymbols を参照)。
 // KARURA は企業の Windows 端末での利用も想定しており、そこでは記号が崩れる従来のコンソールがまだ多く使われている。
 // そうした端末でもロゴを崩さず出せるよう、どの端末でも表示できる ASCII だけの版を用意している。
 const ASSETS_DIR = new URL('../assets/', import.meta.url);
@@ -24,8 +25,23 @@ const GRADIENT_STOPS = [
 ];
 // グラデーションの進み具合のうち、横方向が占める割合(残りは縦方向)
 const HORIZONTAL_WEIGHT = 0.8;
-const ANSI_RESET = '\x1b[0m';
 const ANSI_DIM = '\x1b[2m';
+// 端末の高さが分からないときは、昔からの標準の 24 行とみなす
+const DEFAULT_ROWS = 24;
+
+// アニメーション。光の帯が左から右へ走ってロゴを描き、続けてキャッチコピーを打ち出す(全体で約 0.9 秒)
+const FRAME_INTERVAL_MS = 32;
+// 光の帯がロゴを描くコマ数と、キャッチコピーを打ち出すコマ数
+const SWEEP_FRAME_COUNT = 22;
+const TAGLINE_FRAME_COUNT = 6;
+// 光の帯の幅(桁)と、傾き(1 行下がるごとに遅れる桁数)
+const GLOW_WIDTH = 14;
+const SWEEP_SLANT = 2;
+const HIDE_CURSOR = '\x1b[?25l';
+const SHOW_CURSOR = '\x1b[?25h';
+// 1 コマをまとめて描かせる指示(synchronized output)。対応していない端末は無視する
+const SYNCHRONIZED_START = '\x1b[?2026h';
+const SYNCHRONIZED_END = '\x1b[?2026l';
 
 /**
  * @typedef {object} Logo
@@ -61,20 +77,6 @@ export function readLogos(version) {
 }
 
 /**
- * ブロック文字などの記号を、崩さずに表示できる端末か。
- * - 日本語環境の Windows では、従来のコンソールや Git Bash で記号が 2 文字幅で表示されて崩れる。
- *   そのため Windows では、Windows Terminal と VS Code のターミナルに限る
- * - Linux のコンソール画面(TERM=linux)や機能のない端末(TERM=dumb)は、記号を表示できないことがある
- * - 文字コードが UTF-8 でない端末では、記号が文字化けする
- */
-export function canDrawSymbols({ platform = process.platform, env = process.env } = {}) {
-  if (platform === 'win32') return Boolean(env.WT_SESSION) || env.TERM_PROGRAM === 'vscode';
-  if (env.TERM === 'linux' || env.TERM === 'dumb') return false;
-  const locale = env.LC_ALL || env.LC_CTYPE || env.LANG || '';
-  return /utf-?8/i.test(locale);
-}
-
-/**
  * 表示できるロゴのうち、幅に収まる最大のものを返す。収まるものがなければ null を返す。
  * @param {Logo[]} logos
  * @param {{ columns: number, symbols: boolean }} terminal
@@ -86,17 +88,6 @@ export function chooseLogo(logos, { columns, symbols }) {
   return candidates[0] ?? null;
 }
 
-/**
- * 端末が使える色の数。Node が NO_COLOR・FORCE_COLOR・TERM などの環境変数から判定した結果に従う。
- * @returns {'none' | 'ansi256' | 'truecolor'}
- */
-export function detectColorMode(stream) {
-  const colorDepth = stream.getColorDepth?.() ?? 1;
-  if (colorDepth >= 24) return 'truecolor';
-  if (colorDepth >= 8) return 'ansi256';
-  return 'none';
-}
-
 // グラデーション上の位置 position(0〜1)の色を、RGB で返す
 function gradientColorAt(position) {
   const scaled = Math.min(1, Math.max(0, position)) * (GRADIENT_STOPS.length - 1);
@@ -106,48 +97,136 @@ function gradientColorAt(position) {
   return from.map((channel, i) => Math.round(channel + (to[i] - channel) * (scaled - index)));
 }
 
-// 文字色を変えるエスケープシーケンス。256 色の端末では、6 段階 × RGB の色(16〜231 番)のうち近いものに丸める
-function foregroundColor([red, green, blue], colorMode) {
-  if (colorMode === 'truecolor') return `\x1b[38;2;${red};${green};${blue}m`;
-  const toLevel = (value) => (value < 48 ? 0 : value < 115 ? 1 : Math.floor((value - 35) / 40));
-  return `\x1b[38;5;${16 + 36 * toLevel(red) + 6 * toLevel(green) + toLevel(blue)}m`;
-}
+// 光の帯に近いほど、色を白に寄せて明るくする。glow は 0〜1
+const brighten = (rgb, glow) => rgb.map((channel) => Math.round(channel + (255 - channel) * glow * glow));
 
-/** ロゴに左上から右下へのグラデーションを掛け、キャッチコピーは薄く表示する */
-export function colorizeLogo(lines, colorMode) {
+/**
+ * ロゴに左上から右下へのグラデーションを掛け、キャッチコピーは薄く表示する。
+ * frame を渡すと、アニメーションの途中の 1 コマを描く。省くと、描き終えた状態になる。
+ * @param {string[]} lines
+ * @param {'none' | 'ansi256' | 'truecolor'} colorMode
+ * @param {{ sweepFront?: number, taglineLength?: number }} [frame]
+ *   sweepFront: 光の帯の先頭の桁。これより右はまだ描かない。
+ *   taglineLength: キャッチコピーを先頭から何文字まで表示するか
+ */
+export function colorizeLogo(lines, colorMode, { sweepFront = Infinity, taglineLength = Infinity } = {}) {
   if (colorMode === 'none') return lines;
   const width = Math.max(...lines.map((line) => line.length));
   return lines.map((line, row) => {
     const taglineStart = line.indexOf(TAGLINE);
     const art = taglineStart === -1 ? line : line.slice(0, taglineStart);
+    // 光の帯は斜めに走る。下の行ほど遅れて届く
+    const rowFront = sweepFront - row * SWEEP_SLANT;
     let colored = '';
     let currentColor = '';
     for (let column = 0; column < art.length; column++) {
-      if (art[column] !== ' ') {
-        const position =
-          HORIZONTAL_WEIGHT * (column / Math.max(1, width - 1)) +
-          (1 - HORIZONTAL_WEIGHT) * (row / Math.max(1, lines.length - 1));
-        const color = foregroundColor(gradientColorAt(position), colorMode);
-        // 同じ色が続くときは、エスケープシーケンスを繰り返さない
-        if (color !== currentColor) colored += color;
-        currentColor = color;
+      if (art[column] === ' ' || column > rowFront) {
+        colored += ' ';
+        continue;
       }
+      const position =
+        HORIZONTAL_WEIGHT * (column / Math.max(1, width - 1)) +
+        (1 - HORIZONTAL_WEIGHT) * (row / Math.max(1, lines.length - 1));
+      const glow = 1 - (rowFront - column) / GLOW_WIDTH;
+      const rgb = glow > 0 ? brighten(gradientColorAt(position), glow) : gradientColorAt(position);
+      const color = foregroundColor(rgb, colorMode);
+      // 同じ色が続くときは、エスケープシーケンスを繰り返さない
+      if (color !== currentColor) colored += color;
+      currentColor = color;
       colored += art[column];
     }
-    if (taglineStart !== -1) colored += `${ANSI_RESET}${ANSI_DIM}${line.slice(taglineStart)}`;
+    if (taglineStart !== -1) {
+      colored += `${ANSI_RESET}${ANSI_DIM}${line.slice(taglineStart, taglineStart + taglineLength)}`;
+    }
     return `${colored}${ANSI_RESET}`;
   });
 }
 
 /**
- * karura init の冒頭に表示するロゴ。表示しないときは null を返す。
- * 出力がパイプやファイルに渡されるとき(端末でないとき)は、受け取る側の邪魔になるため表示しない。
+ * アニメーションの全コマ。光の帯が左から右へ走ってロゴを描き、続けてキャッチコピーを打ち出す。
+ * 最後のコマは、アニメーションしないときの表示と同じになる。
+ * @param {Logo} logo
+ * @returns {string[][]}
  */
-export function renderBanner(version, stream = process.stdout, options = {}) {
-  if (!stream.isTTY) return null;
+export function animationFrames(logo, colorMode) {
+  // 光の帯が、最も遅れて届く最下行の右端を通り過ぎるまで走らせる
+  const sweepDistance = logo.width + GLOW_WIDTH + logo.lines.length * SWEEP_SLANT;
+  const taglineFullLength = Math.max(
+    0,
+    ...logo.lines.map((line) => (line.includes(TAGLINE) ? line.length - line.indexOf(TAGLINE) : 0)),
+  );
+  const frames = [];
+  for (let frame = 1; frame <= SWEEP_FRAME_COUNT; frame++) {
+    const progress = frame / SWEEP_FRAME_COUNT;
+    // 速く走り出して、ゆっくり止まる
+    const eased = 1 - (1 - progress) ** 2;
+    frames.push(colorizeLogo(logo.lines, colorMode, { sweepFront: eased * sweepDistance, taglineLength: 0 }));
+  }
+  for (let frame = 1; frame <= TAGLINE_FRAME_COUNT; frame++) {
+    const taglineLength = Math.ceil((taglineFullLength * frame) / TAGLINE_FRAME_COUNT);
+    frames.push(colorizeLogo(logo.lines, colorMode, { taglineLength }));
+  }
+  return frames;
+}
+
+/**
+ * アニメーションさせてよいか。
+ * - 色を使えない端末では、光の帯を表せない
+ * - CI のログや、KARURA_NO_ANIMATION を設定した利用者の端末では、動きのある表示を避ける
+ * - 書き直しのためにカーソルを上へ戻すので、ロゴ全体が画面の高さに収まっている必要がある
+ */
+export function shouldAnimate(logo, colorMode, { rows = DEFAULT_ROWS, env = process.env } = {}) {
+  if (colorMode === 'none' || env.CI || env.KARURA_NO_ANIMATION) return false;
+  return logo.lines.length + 2 <= rows;
+}
+
+/** コマを順に、同じ位置へ描き直して表示する */
+export async function playAnimation(frames, stream = process.stdout) {
+  const height = frames[0].length;
+  const showCursor = () => stream.write(SHOW_CURSOR);
+  // 途中で Ctrl+C を押されても、カーソルを消したままにしない
+  const onInterrupt = () => {
+    showCursor();
+    process.exit(130);
+  };
+  process.once('SIGINT', onInterrupt);
+  stream.write(HIDE_CURSOR);
+  try {
+    for (const [index, frame] of frames.entries()) {
+      const moveUp = index === 0 ? '' : `\x1b[${height}A`;
+      // 行頭に戻って描き、前のコマの残りを行末まで消す
+      const body = frame.map((line) => `\r${line}\x1b[K\n`).join('');
+      // 対応する端末では、1 コマをまとめて描かせてちらつきを防ぐ
+      stream.write(`${SYNCHRONIZED_START}${moveUp}${body}${SYNCHRONIZED_END}`);
+      await new Promise((resolve) => setTimeout(resolve, FRAME_INTERVAL_MS));
+    }
+  } finally {
+    showCursor();
+    process.removeListener('SIGINT', onInterrupt);
+  }
+}
+
+function chooseTerminalLogo(version, stream, options) {
   const terminal = { columns: stream.columns || DEFAULT_COLUMNS, symbols: canDrawSymbols(options) };
-  const logo = chooseLogo(readLogos(version), terminal);
+  return chooseLogo(readLogos(version), terminal);
+}
+
+/**
+ * karura init の冒頭にロゴを表示する。アニメーションできる端末では、アニメーションさせる。
+ * 出力がパイプやファイルに渡されるとき(端末でないとき)は、受け取る側の邪魔になるため表示しない。
+ * @param {{ platform?: string, env?: object }} [options] 端末の判定に使う環境。省くと実行中の環境を使う
+ */
+export async function showBanner(version, stream = process.stdout, options = {}) {
+  if (!stream.isTTY) return;
+  const logo = chooseTerminalLogo(version, stream, options);
+  const colorMode = detectColorMode(stream);
+  if (logo && shouldAnimate(logo, colorMode, { rows: stream.rows, env: options.env })) {
+    stream.write('\n');
+    await playAnimation(animationFrames(logo, colorMode), stream);
+    stream.write('\n');
+    return;
+  }
   // どのロゴも収まらない狭い端末では、名前とキャッチコピーだけを出す
-  const lines = logo ? colorizeLogo(logo.lines, detectColorMode(stream)) : [`  KARURA  v${version}`, `  ${TAGLINE}`];
-  return ['', ...lines, ''].join('\n');
+  const lines = logo ? colorizeLogo(logo.lines, colorMode) : [`  KARURA  v${version}`, `  ${TAGLINE}`];
+  stream.write(`\n${lines.join('\n')}\n\n`);
 }
