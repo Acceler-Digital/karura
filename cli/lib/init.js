@@ -31,6 +31,7 @@ const WRITE_ACTIONS = new Set(['create', 'overwrite', 'merge']);
  * @property {boolean} executable 書き込んだあとに実行権限を付けるか
  * @property {string} [reason] conflict の理由
  * @property {boolean} [forceable] conflict を --force で解消できるか
+ * @property {string} [keptPath] 利用者のファイルを残し、KARURA の版を別名で置くときの、残したファイルの相対パス
  */
 
 const toPosixPath = (nativePath) => nativePath.split(path.sep).join('/');
@@ -75,6 +76,16 @@ export function listFilesToCopy() {
     }
   }
   return files.sort();
+}
+
+/**
+ * 既存のファイルと内容が違うときに、KARURA の版を置くパス。拡張子の前に .karura を入れ、
+ * KARURA から持ってきたものだと名前で分かるようにする(例: CLAUDE.md → CLAUDE.karura.md)。
+ * @param {string} relativePath 区切りが / の相対パス
+ */
+export function toKaruraCopyPath(relativePath) {
+  const { dir, name, ext } = path.posix.parse(relativePath);
+  return path.posix.join(dir, `${name}.karura${ext}`);
 }
 
 // existing の値を残したまま、additions にしかないキーと配列の要素だけを足す
@@ -163,8 +174,25 @@ function planSettingsMerge(karuraContent, destPath) {
   return { action: 'merge', content: toJsonBuffer(mergedSettings) };
 }
 
+// 書き込み先がまだ無ければ作り、同じ内容なら何もせず、違えば書き直す
+function planWrite(step, content) {
+  if (!fs.existsSync(step.destPath)) return { ...step, action: 'create', content };
+  if (content.equals(fs.readFileSync(step.destPath))) return { ...step, action: 'skip', content };
+  return { ...step, action: 'overwrite', content };
+}
+
+// 利用者のファイルは残し、KARURA の版を別名で置く。
+// 別名のファイルは KARURA の版を置く場所なので、前回置いたものが古ければ新しい版に置き換える
+function planKaruraCopy({ relativePath, executable }, content, targetDir) {
+  const copyPath = toKaruraCopyPath(relativePath);
+  const step = { relativePath: copyPath, destPath: path.join(targetDir, copyPath), executable, keptPath: relativePath };
+  const unwritableReason = findUnwritableReason(targetDir, copyPath);
+  if (unwritableReason) return { ...step, action: 'conflict', reason: unwritableReason, forceable: false };
+  return planWrite(step, content);
+}
+
 /** @returns {Step} */
-function planFile(relativePath, targetDir, { force }) {
+function planFile(relativePath, targetDir, { force, keepExisting }) {
   const sourcePath = path.join(PACKAGE_ROOT, relativePath);
   const destPath = path.join(targetDir, relativePath);
   const content = fs.readFileSync(sourcePath);
@@ -177,6 +205,7 @@ function planFile(relativePath, targetDir, { force }) {
   if (relativePath === SETTINGS_FILE) return { ...step, ...planSettingsMerge(content, destPath) };
   if (content.equals(fs.readFileSync(destPath))) return { ...step, action: 'skip', content };
   if (force) return { ...step, action: 'overwrite', content };
+  if (keepExisting) return planKaruraCopy(step, content, targetDir);
   return { ...step, action: 'conflict', reason: 'differs from the existing file', forceable: true };
 }
 
@@ -190,18 +219,18 @@ function planManifest(targetDir, fileSteps) {
   // 衝突したファイルは内容を持たない。衝突があれば何も書き込まないので、除いて記録してかまわない
   const writableSteps = fileSteps.filter((fileStep) => fileStep.action !== 'conflict');
   const hashes = Object.fromEntries(writableSteps.map((fileStep) => [fileStep.relativePath, sha256(fileStep.content)]));
-  const content = toJsonBuffer({ karuraVersion: VERSION, files: hashes });
-  if (!fs.existsSync(destPath)) return { ...step, action: 'create', content };
-  if (content.equals(fs.readFileSync(destPath))) return { ...step, action: 'skip', content };
-  return { ...step, action: 'overwrite', content };
+  return planWrite(step, toJsonBuffer({ karuraVersion: VERSION, files: hashes }));
 }
 
 /**
  * 何も書き込まずに、導入記録を含むファイルごとの操作を決める。
+ * 既存のファイルと内容が違うとき、force なら上書きし、keepExisting なら既存を残して KARURA の版を別名で置く。
+ * どちらでもなければ衝突にする。
+ * @param {{ force?: boolean, keepExisting?: boolean }} [options]
  * @returns {Step[]}
  */
-export function planInit(targetDir, { force = false } = {}) {
-  const fileSteps = listFilesToCopy().map((relativePath) => planFile(relativePath, targetDir, { force }));
+export function planInit(targetDir, { force = false, keepExisting = false } = {}) {
+  const fileSteps = listFilesToCopy().map((relativePath) => planFile(relativePath, targetDir, { force, keepExisting }));
   const steps = [...fileSteps, planManifest(targetDir, fileSteps)];
   return steps.map((step) => {
     const permissionDeniedReason = findPermissionDeniedReason(step, targetDir);
