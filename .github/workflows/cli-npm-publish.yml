@@ -4,7 +4,7 @@
 # リリースの手順:
 #   1. package.json の version を上げる PR を作り、main にマージする
 #   2. GitHub でリリースを作る。タグは v<version>(例: v0.2.1)
-#   3. このワークフローがテストしてから、npm に公開待ちとして上げる
+#   3. このワークフローが型チェックとテストをしてから、npm に公開待ちとして上げる(公開するファイルは、上げる直前にビルドする)
 #   4. npmjs.com の Staged Packages で、2FA で承認する
 #
 # npm 側の Trusted Publishing は、このファイル名(cli-npm-publish.yml)と環境名(npm)に限定して登録する。
@@ -44,6 +44,9 @@ jobs:
             exit 1
           fi
 
+      # 開発用の依存(TypeScript など)を、package-lock.json のとおりに入れる。インストール時のスクリプトは要らないので動かさない
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
       - run: npm test
 
       # 0.2.0 は手元から公開したため、リリースを作った時点で公開済みになっている

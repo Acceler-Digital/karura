@@ -1,9 +1,9 @@
-// karura コマンドの表示と、利用者とのやりとり(cli/bin/karura.js)のテスト
+// karura コマンドの表示と、利用者とのやりとり(cli/src/bin/karura.ts)のテスト
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
-import { MANIFEST_FILE, VERSION } from '../lib/init.js';
+import { MANIFEST_FILE, VERSION } from '../src/lib/init.ts';
 import {
   OWN_CLAUDE_MD,
   TAGLINE,
@@ -20,7 +20,7 @@ import {
   runKaruraWith,
   spawnKaruraInTerminal,
   writeFile,
-} from './helpers.js';
+} from './helpers.ts';
 
 const NEXT_STEP_TO_MERGE = /^ {7}CLAUDE\.karura\.md {2}-> {2}CLAUDE\.md$/m;
 const CANCELED = /Canceled\. Nothing was changed\./;
@@ -101,7 +101,7 @@ describe('ロゴ', () => {
 
 describe('内容の違う既存のファイルがあると、どうするかを尋ねる', () => {
   // 内容の違う CLAUDE.md がある導入先で karura init を動かし、尋ねられたら input を答える
-  const initAnswering = (input) => {
+  const initAnswering = (input: string) => {
     const dir = makeProject({ 'CLAUDE.md': OWN_CLAUDE_MD });
     return { dir, result: runKaruraInTerminal({ input }, 'init', dir) };
   };
@@ -156,14 +156,14 @@ describe('内容の違う既存のファイルがあると、どうするかを�
     const dir = makeProject({ 'CLAUDE.md': OWN_CLAUDE_MD });
     const child = spawnKaruraInTerminal('init', dir);
     let stdout = '';
-    child.stdout.setEncoding('utf8').on('data', (chunk) => {
+    child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
       const isFirstPrompt = !stdout.includes('Select an option') && chunk.includes('Select an option');
       stdout += chunk;
       // 尋ねられたら Esc だけを送る。入力は閉じないので、Esc で抜けなければ止まったままになる
       if (isFirstPrompt) child.stdin.write('\x1b');
     });
     const timer = setTimeout(() => child.kill(), 5000);
-    const status = await new Promise((resolve) => child.on('close', resolve));
+    const status = await new Promise<number | null>((resolve) => child.on('close', resolve));
     clearTimeout(timer);
     assert.equal(status, 1, stdout);
     assert.match(stdout, CANCELED);

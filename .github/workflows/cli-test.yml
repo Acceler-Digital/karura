@@ -27,4 +27,7 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node }}
+      # 開発用の依存(TypeScript など)を、package-lock.json のとおりに入れる。インストール時のスクリプトは要らないので動かさない
+      - run: npm ci --ignore-scripts
+      - run: npm run typecheck
       - run: npm test

@@ -1,11 +1,11 @@
-// karura init がどのファイルをどう書くか(cli/lib/init.js)のテスト。
-// 出力は端末でないため、利用者に尋ねる動きやロゴの表示は cli.test.js で確かめる
+// karura init がどのファイルをどう書くか(cli/src/lib/init.ts)のテスト。
+// 出力は端末でないため、利用者に尋ねる動きやロゴの表示は cli.test.ts で確かめる
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
-import { MANIFEST_FILE, PACKAGE_ROOT, VERSION, addMissing, listFilesToCopy, toKaruraCopyPath } from '../lib/init.js';
+import { MANIFEST_FILE, PACKAGE_ROOT, VERSION, addMissing, listFilesToCopy, toKaruraCopyPath } from '../src/lib/init.ts';
 import {
   OWN_CLAUDE_MD,
   assertExitCode,
@@ -21,7 +21,7 @@ import {
   runKaruraWith,
   skipOnWindows,
   skipOnWindowsOrRoot,
-} from './helpers.js';
+} from './helpers.ts';
 
 const SETTINGS_FILE = '.claude/settings.json';
 const KARURA_SETTINGS = readJson(PACKAGE_ROOT, SETTINGS_FILE);
@@ -94,8 +94,7 @@ describe('導入', () => {
     const homeDir = makeTempDir();
     const env = homeEnv(homeDir);
     // 引数で指定したとき・カレントディレクトリがホームフォルダのとき
-    for (const [spawnOptions, args] of [[{ env }, ['init', homeDir]], [{ env, cwd: homeDir }, ['init']]]) {
-      const result = runKaruraWith(spawnOptions, ...args);
+    for (const result of [runKaruraWith({ env }, 'init', homeDir), runKaruraWith({ env, cwd: homeDir }, 'init')]) {
       assertExitCode(result, 1);
       assert.match(result.stderr, /cannot be installed into your home directory/);
     }
@@ -204,7 +203,7 @@ describe('書き込めない場所があると、--force を付けても止ま�
 });
 
 describe('既存の settings.json', () => {
-  const readSettings = (dir) => readJson(dir, SETTINGS_FILE);
+  const readSettings = (dir: string) => readJson(dir, SETTINGS_FILE);
 
   test('addMissing は既存の値を残し、足りないキーと配列の要素だけを足す', () => {
     const userHook = { matcher: 'Bash', hooks: [{ type: 'command', command: 'echo user' }] };

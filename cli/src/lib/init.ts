@@ -5,9 +5,11 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
-// このファイル(cli/lib/init.js)の 2 つ上がパッケージ直下
-export const PACKAGE_ROOT = fileURLToPath(new URL('../..', import.meta.url));
-const PACKAGE_JSON = JSON.parse(fs.readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'));
+// このファイル(cli/src/lib/init.ts。ビルド後は cli/dist/lib/init.js)の 3 つ上がパッケージ直下
+export const PACKAGE_ROOT = fileURLToPath(new URL('../../..', import.meta.url));
+const PACKAGE_JSON: { version: string; files: string[] } = JSON.parse(
+  fs.readFileSync(path.join(PACKAGE_ROOT, 'package.json'), 'utf8'),
+);
 export const VERSION = PACKAGE_JSON.version;
 
 // package.json の "files" のうち、CLI 自身(cli/)以外を導入先にコピーする。ディレクトリは配下をすべて含める。
@@ -19,28 +21,57 @@ const SETTINGS_FILE = '.claude/settings.json';
 // KARURA が管理するファイルなので、既存と内容が違っても衝突にせず書き直す
 export const MANIFEST_FILE = '.karura/manifest.json';
 
-const WRITE_ACTIONS = new Set(['create', 'overwrite', 'merge']);
+/** 導入先の 1 ファイルに対する操作 */
+export type Action = 'create' | 'overwrite' | 'merge' | 'skip' | 'conflict';
+type WriteAction = 'create' | 'overwrite' | 'merge';
+const WRITE_ACTIONS: ReadonlySet<Action> = new Set<WriteAction>(['create', 'overwrite', 'merge']);
 
-/**
- * 導入先の 1 ファイルに対する操作。planInit が作り、applyPlan が実行する。
- * @typedef {object} Step
- * @property {string} relativePath 導入先から見た相対パス(区切りは /)
- * @property {string} destPath 書き込み先の絶対パス
- * @property {'create' | 'overwrite' | 'merge' | 'skip' | 'conflict'} action
- * @property {Buffer} [content] 書き込む内容。conflict 以外で持つ
- * @property {boolean} executable 書き込んだあとに実行権限を付けるか
- * @property {string} [reason] conflict の理由
- * @property {boolean} [forceable] conflict を --force で解消できるか
- * @property {string} [keptPath] 利用者のファイルを残し、KARURA の版を別名で置くときの、残したファイルの相対パス
- */
+/** 操作の対象のファイル */
+interface StepTarget {
+  /** 導入先から見た相対パス(区切りは /) */
+  relativePath: string;
+  /** 書き込み先の絶対パス */
+  destPath: string;
+  /** 書き込んだあとに実行権限を付けるか */
+  executable: boolean;
+  /** 利用者のファイルを残し、KARURA の版を別名で置くときの、残したファイルの相対パス */
+  keptPath?: string;
+}
 
-const toPosixPath = (nativePath) => nativePath.split(path.sep).join('/');
-const sha256 = (content) => createHash('sha256').update(content).digest('hex');
-const toJsonBuffer = (value) => Buffer.from(`${JSON.stringify(value, null, 2)}\n`);
-const isPlainObject = (value) => value !== null && typeof value === 'object' && !Array.isArray(value);
+/** 書き込める操作。skip(同じ内容なので書き込まない)も、導入記録に載せるため内容を持つ */
+export interface WritableStep extends StepTarget {
+  action: WriteAction | 'skip';
+  content: Buffer;
+}
+
+/** 書き込めない操作 */
+export interface ConflictStep extends StepTarget {
+  action: 'conflict';
+  reason: string;
+  /** --force で解消できるか */
+  forceable: boolean;
+}
+
+/** 導入先の 1 ファイルに対する操作。planInit が作り、applyPlan が実行する */
+export type Step = WritableStep | ConflictStep;
+
+export interface PlanOptions {
+  /** 既存のファイルと内容が違うとき、上書きする */
+  force?: boolean;
+  /** 既存のファイルと内容が違うとき、既存を残して KARURA の版を別名で置く */
+  keepExisting?: boolean;
+}
+
+const toPosixPath = (nativePath: string) => nativePath.split(path.sep).join('/');
+const sha256 = (content: Buffer) => createHash('sha256').update(content).digest('hex');
+const toJsonBuffer = (value: unknown) => Buffer.from(`${JSON.stringify(value, null, 2)}\n`);
+const isPlainObject = (value: unknown): value is Record<string, unknown> =>
+  value !== null && typeof value === 'object' && !Array.isArray(value);
+// 実際に書き込む操作か
+const writesFile = (step: Step): step is WritableStep & { action: WriteAction } => WRITE_ACTIONS.has(step.action);
 
 // 導入先の中のパスは導入先からの相対パスで示す。導入先そのものと導入先の外は絶対パスで示す
-function toDisplayPath(targetDir, absolutePath) {
+function toDisplayPath(targetDir: string, absolutePath: string): string {
   const relativePath = path.relative(targetDir, absolutePath);
   const isOutsideTarget =
     relativePath === '..' || relativePath.startsWith(`..${path.sep}`) || path.isAbsolute(relativePath);
@@ -49,12 +80,12 @@ function toDisplayPath(targetDir, absolutePath) {
 }
 
 /** 導入先に、karura init で一度でも導入したことがあるか。導入すると、必ず導入記録を書く */
-export function isInstalled(targetDir) {
+export function isInstalled(targetDir: string): boolean {
   return fs.existsSync(path.join(targetDir, MANIFEST_FILE));
 }
 
 // ホームフォルダに導入すると、~/.claude/ と ~/CLAUDE.md がすべてのプロジェクトに効いてしまう
-export function isHomeDirectory(dir) {
+export function isHomeDirectory(dir: string): boolean {
   const homeDir = os.homedir();
   if (path.resolve(dir) === path.resolve(homeDir)) return true;
   try {
@@ -65,8 +96,8 @@ export function isHomeDirectory(dir) {
   }
 }
 
-export function listFilesToCopy() {
-  const files = [];
+export function listFilesToCopy(): string[] {
+  const files: string[] = [];
   for (const copyPath of PATHS_TO_COPY) {
     const absolutePath = path.join(PACKAGE_ROOT, copyPath);
     if (!fs.statSync(absolutePath).isDirectory()) {
@@ -86,17 +117,17 @@ export function listFilesToCopy() {
 /**
  * 既存のファイルと内容が違うときに、KARURA の版を置くパス。拡張子の前に .karura を入れ、
  * KARURA から持ってきたものだと名前で分かるようにする(例: CLAUDE.md → CLAUDE.karura.md)。
- * @param {string} relativePath 区切りが / の相対パス
+ * @param relativePath 区切りが / の相対パス
  */
-export function toKaruraCopyPath(relativePath) {
+export function toKaruraCopyPath(relativePath: string): string {
   const { dir, name, ext } = path.posix.parse(relativePath);
   return path.posix.join(dir, `${name}.karura${ext}`);
 }
 
 // existing の値を残したまま、additions にしかないキーと配列の要素だけを足す
-export function addMissing(existing, additions) {
+export function addMissing(existing: unknown, additions: unknown): unknown {
   if (Array.isArray(existing) && Array.isArray(additions)) {
-    const merged = [...existing];
+    const merged: unknown[] = [...existing];
     for (const item of additions) {
       const alreadyIncluded = merged.some((current) => isDeepStrictEqual(current, item));
       if (!alreadyIncluded) merged.push(item);
@@ -117,19 +148,14 @@ export function addMissing(existing, additions) {
 // 導入先のパスを根元から 1 つずつたどり、書き込めない理由があれば返す。なければ null を返す。
 // - シンボリックリンク・ハードリンク: たどると導入先の外のファイルを書き換えるおそれがある
 // - 途中のパスにあるファイル: フォルダを作れず、書き込みが途中で失敗する
-function findUnwritableReason(targetDir, relativePath) {
+function findUnwritableReason(targetDir: string, relativePath: string): string | null {
   const segments = relativePath.split('/');
   let currentPath = targetDir;
   for (const [index, segment] of segments.entries()) {
     currentPath = path.join(currentPath, segment);
-    let stat;
-    try {
-      stat = fs.lstatSync(currentPath);
-    } catch (error) {
-      // ここから先はまだ無いので、新しく作れる
-      if (error.code === 'ENOENT') return null;
-      throw error;
-    }
+    const stat = fs.lstatSync(currentPath, { throwIfNoEntry: false });
+    // ここから先はまだ無いので、新しく作れる
+    if (!stat) return null;
     const displayPath = toDisplayPath(targetDir, currentPath);
     const isLastSegment = index === segments.length - 1;
     if (stat.isSymbolicLink()) return `${displayPath} is a symbolic link`;
@@ -140,7 +166,7 @@ function findUnwritableReason(targetDir, relativePath) {
   return null;
 }
 
-function findNearestExistingDirectory(filePath) {
+function findNearestExistingDirectory(filePath: string): string {
   let dir = path.dirname(filePath);
   // ルートまでたどったら止める(存在しないドライブを指定された場合など)
   while (!fs.existsSync(dir) && path.dirname(dir) !== dir) dir = path.dirname(dir);
@@ -149,8 +175,8 @@ function findNearestExistingDirectory(filePath) {
 
 // 書き込む操作について、書き込む権限がなければ理由を返す。権限があれば null を返す。
 // 書き込みの途中で権限エラーになり、一部だけ書いた状態を残さないため。
-function findPermissionDeniedReason(step, targetDir) {
-  if (!WRITE_ACTIONS.has(step.action)) return null;
+function findPermissionDeniedReason(step: Step, targetDir: string): string | null {
+  if (!writesFile(step)) return null;
   // まだ無いファイルは、すでにある一番近いフォルダに書き込めるかで判断する
   const checkedPath = step.action === 'create' ? findNearestExistingDirectory(step.destPath) : step.destPath;
   try {
@@ -161,17 +187,19 @@ function findPermissionDeniedReason(step, targetDir) {
   }
 }
 
-function planSettingsMerge(karuraContent, destPath) {
+type SettingsMerge = Pick<WritableStep, 'action' | 'content'> | Pick<ConflictStep, 'action' | 'reason' | 'forceable'>;
+
+function planSettingsMerge(karuraContent: Buffer, destPath: string): SettingsMerge {
   const existingContent = fs.readFileSync(destPath);
-  let existingSettings;
+  let existingSettings: unknown;
   try {
     // Windows のエディタが先頭に付けることがある BOM は、JSON.parse では読めないため取り除く
-    existingSettings = JSON.parse(existingContent.toString('utf8').replace(/^\uFEFF/, ''));
+    existingSettings = JSON.parse(existingContent.toString('utf8').replace(/^﻿/, ''));
   } catch {
     // 利用者の deny 設定などを失わないよう、--force を付けても上書きしない
     return { action: 'conflict', reason: 'not valid JSON', forceable: false };
   }
-  const karuraSettings = JSON.parse(karuraContent.toString('utf8'));
+  const karuraSettings: unknown = JSON.parse(karuraContent.toString('utf8'));
   const mergedSettings = addMissing(existingSettings, karuraSettings);
   if (isDeepStrictEqual(mergedSettings, existingSettings)) {
     return { action: 'skip', content: existingContent };
@@ -180,7 +208,7 @@ function planSettingsMerge(karuraContent, destPath) {
 }
 
 // 書き込み先がまだ無ければ作り、同じ内容なら何もせず、違えば書き直す
-function planWrite(step, content) {
+function planWrite(step: StepTarget, content: Buffer): WritableStep {
   if (!fs.existsSync(step.destPath)) return { ...step, action: 'create', content };
   if (content.equals(fs.readFileSync(step.destPath))) return { ...step, action: 'skip', content };
   return { ...step, action: 'overwrite', content };
@@ -188,7 +216,7 @@ function planWrite(step, content) {
 
 // 利用者のファイルは残し、KARURA の版を別名で置く。
 // 別名のファイルは KARURA の版を置く場所なので、前回置いたものが古ければ新しい版に置き換える
-function planKaruraCopy({ relativePath, executable }, content, targetDir) {
+function planKaruraCopy({ relativePath, executable }: StepTarget, content: Buffer, targetDir: string): Step {
   const copyPath = toKaruraCopyPath(relativePath);
   const step = { relativePath: copyPath, destPath: path.join(targetDir, copyPath), executable, keptPath: relativePath };
   const unwritableReason = findUnwritableReason(targetDir, copyPath);
@@ -196,8 +224,7 @@ function planKaruraCopy({ relativePath, executable }, content, targetDir) {
   return planWrite(step, content);
 }
 
-/** @returns {Step} */
-function planFile(relativePath, targetDir, { force, keepExisting }) {
+function planFile(relativePath: string, targetDir: string, { force, keepExisting }: Required<PlanOptions>): Step {
   const sourcePath = path.join(PACKAGE_ROOT, relativePath);
   const destPath = path.join(targetDir, relativePath);
   const content = fs.readFileSync(sourcePath);
@@ -214,8 +241,7 @@ function planFile(relativePath, targetDir, { force, keepExisting }) {
   return { ...step, action: 'conflict', reason: 'differs from the existing file', forceable: true };
 }
 
-/** @returns {Step} */
-function planManifest(targetDir, fileSteps) {
+function planManifest(targetDir: string, fileSteps: Step[]): Step {
   const destPath = path.join(targetDir, MANIFEST_FILE);
   const step = { relativePath: MANIFEST_FILE, destPath, executable: false };
   const unwritableReason = findUnwritableReason(targetDir, MANIFEST_FILE);
@@ -231,13 +257,11 @@ function planManifest(targetDir, fileSteps) {
  * 何も書き込まずに、導入記録を含むファイルごとの操作を決める。
  * 既存のファイルと内容が違うとき、force なら上書きし、keepExisting なら既存を残して KARURA の版を別名で置く。
  * どちらでもなければ衝突にする。
- * @param {{ force?: boolean, keepExisting?: boolean }} [options]
- * @returns {Step[]}
  */
-export function planInit(targetDir, { force = false, keepExisting = false } = {}) {
+export function planInit(targetDir: string, { force = false, keepExisting = false }: PlanOptions = {}): Step[] {
   const fileSteps = listFilesToCopy().map((relativePath) => planFile(relativePath, targetDir, { force, keepExisting }));
   const steps = [...fileSteps, planManifest(targetDir, fileSteps)];
-  return steps.map((step) => {
+  return steps.map((step): Step => {
     const permissionDeniedReason = findPermissionDeniedReason(step, targetDir);
     if (!permissionDeniedReason) return step;
     return { ...step, action: 'conflict', reason: permissionDeniedReason, forceable: false };
@@ -245,18 +269,17 @@ export function planInit(targetDir, { force = false, keepExisting = false } = {}
 }
 
 // 読める人にだけ実行権限を足す。0755 に固定すると、利用者が狭めていた既存のファイルの権限を広げてしまうため
-function addExecutePermission(filePath) {
+function addExecutePermission(filePath: string): void {
   const permissions = fs.statSync(filePath).mode & 0o777;
   fs.chmodSync(filePath, permissions | ((permissions & 0o444) >> 2));
 }
 
-/** @param {Step[]} steps */
-export function applyPlan(steps) {
+export function applyPlan(steps: Step[]): void {
   if (steps.some((step) => step.action === 'conflict')) {
     throw new Error('Cannot write files while there are conflicts.');
   }
   for (const step of steps) {
-    if (!WRITE_ACTIONS.has(step.action)) continue;
+    if (!writesFile(step)) continue;
     fs.mkdirSync(path.dirname(step.destPath), { recursive: true });
     fs.writeFileSync(step.destPath, step.content);
     if (step.executable) addExecutePermission(step.destPath);

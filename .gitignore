@@ -20,4 +20,6 @@ Thumbs.db
 
 # Node.js (karura CLI)
 node_modules/
+# ビルドした CLI。公開のときに作る
+cli/dist/
 *.tgz

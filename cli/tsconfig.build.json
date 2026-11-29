@@ -1,0 +1,12 @@
+// 公開するファイルのビルドの設定(npm run build)。cli/src を JavaScript にして cli/dist に書き出す。
+// 型を取り除くだけなので、書き出したファイルも元のコードとほぼ同じ形で読める
+{
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "noEmit": false,
+    "rootDir": "src",
+    "outDir": "dist",
+    "newLine": "lf"
+  },
+  "include": ["src"]
+}
