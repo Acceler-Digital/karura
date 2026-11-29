@@ -329,7 +329,7 @@ test('端末に合わせて、絵文字と色で出力を飾る', () => {
   const colorful = createDecorator({ isTTY: true, getColorDepth: () => 24 }, macTerminal);
   assert.equal(colorful.emoji('\u{1F389}'), '\u{1F389} ');
   assert.equal(colorful.bold('text'), '\x1b[1mtext\x1b[22m');
-  assert.equal(colorful.accent('text'), '\x1b[38;2;230;120;20mtext\x1b[39m');
+  assert.equal(colorful.accent('text'), '\x1b[38;2;180;110;85mtext\x1b[39m');
   assert.equal(colorful.command('claude'), '\x1b[36mclaude\x1b[39m');
 
   // 絵文字が崩れる Windows の従来のコンソールでは、色だけ付ける

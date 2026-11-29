@@ -17,11 +17,13 @@ const DEFAULT_COLUMNS = 80;
 // ロゴの各ファイルに書いているキャッチコピー。ロゴの中から見つけて、グラデーションを掛けずに薄く表示する
 const TAGLINE = 'Enterprise AI-Driven Development Framework';
 // ロゴに左上から右下へ掛けるグラデーションの色(RGB、左から順に)。ブランドの配色が決まったら差し替える。
-// 白い背景の端末でも読めるよう、どの色も白との明るさの差(コントラスト比)を 3:1 前後以上にしている
+// ロゴに合わせてグレーを基調にし、右端にだけ控えめな赤茶を差す。
+// 白い背景でも黒い背景でも読めるよう、どの色も中間の明るさにして、両方とのコントラスト比を 3.5:1 以上にしている
 const GRADIENT_STOPS = [
-  [230, 120, 20],
-  [235, 90, 30],
-  [226, 61, 40],
+  [125, 125, 128],
+  [135, 132, 132],
+  [150, 138, 132],
+  [180, 110, 85],
 ];
 // グラデーションの進み具合のうち、横方向が占める割合(残りは縦方向)
 const HORIZONTAL_WEIGHT = 0.8;
@@ -29,13 +31,17 @@ const ANSI_DIM = '\x1b[2m';
 // 端末の高さが分からないときは、昔からの標準の 24 行とみなす
 const DEFAULT_ROWS = 24;
 
-// アニメーション。光の帯が左から右へ走ってロゴを描き、続けてキャッチコピーを打ち出す(全体で約 0.9 秒)
-const FRAME_INTERVAL_MS = 32;
-// 光の帯がロゴを描くコマ数と、キャッチコピーを打ち出すコマ数
-const SWEEP_FRAME_COUNT = 22;
-const TAGLINE_FRAME_COUNT = 6;
+// アニメーションは 3 段階で、全体で約 0.65 秒
+// 1. 光の帯が左から右へ走って、ロゴを描き切る
+const DRAW_DURATION_MS = 300;
+// 2. 光の帯がロゴを抜け、グラデーションの色に落ち着く
+const SETTLE_DURATION_MS = 200;
+// 3. キャッチコピーを打ち出す
+const TAGLINE_DURATION_MS = 150;
+// 1 コマの表示時間(約 30 コマ/秒)
+const FRAME_INTERVAL_MS = 33;
 // 光の帯の幅(桁)と、傾き(1 行下がるごとに遅れる桁数)
-const GLOW_WIDTH = 14;
+const GLOW_WIDTH = 16;
 const SWEEP_SLANT = 2;
 const HIDE_CURSOR = '\x1b[?25l';
 const SHOW_CURSOR = '\x1b[?25h';
@@ -149,23 +155,33 @@ export function colorizeLogo(lines, colorMode, { sweepFront = Infinity, taglineL
  * @returns {string[][]}
  */
 export function animationFrames(logo, colorMode) {
-  // 光の帯が、最も遅れて届く最下行の右端を通り過ぎるまで走らせる
-  const sweepDistance = logo.width + GLOW_WIDTH + logo.lines.length * SWEEP_SLANT;
+  // 光の帯の先頭が、最も遅れて届く最下行の右端に達すると、ロゴを描き切る
+  const drawDistance = logo.width + (logo.lines.length - 1) * SWEEP_SLANT;
   const taglineFullLength = Math.max(
     0,
     ...logo.lines.map((line) => (line.includes(TAGLINE) ? line.length - line.indexOf(TAGLINE) : 0)),
   );
   const frames = [];
-  for (let frame = 1; frame <= SWEEP_FRAME_COUNT; frame++) {
-    const progress = frame / SWEEP_FRAME_COUNT;
-    // 速く走り出して、ゆっくり止まる
+  const addFrame = (frame) => frames.push(colorizeLogo(logo.lines, colorMode, frame));
+  // 各段階のコマを、その段階の進み具合(0 より大きく 1 以下)ごとに作る
+  const eachProgress = (durationMs, callback) => {
+    const frameCount = Math.max(1, Math.round(durationMs / FRAME_INTERVAL_MS));
+    for (let frame = 1; frame <= frameCount; frame++) callback(frame / frameCount);
+  };
+
+  // 1. ロゴを描く。待たせないよう速く走り出し、最後はゆっくり止まる
+  eachProgress(DRAW_DURATION_MS, (progress) => {
     const eased = 1 - (1 - progress) ** 2;
-    frames.push(colorizeLogo(logo.lines, colorMode, { sweepFront: eased * sweepDistance, taglineLength: 0 }));
-  }
-  for (let frame = 1; frame <= TAGLINE_FRAME_COUNT; frame++) {
-    const taglineLength = Math.ceil((taglineFullLength * frame) / TAGLINE_FRAME_COUNT);
-    frames.push(colorizeLogo(logo.lines, colorMode, { taglineLength }));
-  }
+    addFrame({ sweepFront: eased * drawDistance, taglineLength: 0 });
+  });
+  // 2. 光の帯を、帯の幅だけ先へ進めてロゴから抜けさせる
+  eachProgress(SETTLE_DURATION_MS, (progress) => {
+    addFrame({ sweepFront: drawDistance + GLOW_WIDTH * progress, taglineLength: 0 });
+  });
+  // 3. キャッチコピーを打ち出す
+  eachProgress(TAGLINE_DURATION_MS, (progress) => {
+    addFrame({ taglineLength: Math.ceil(taglineFullLength * progress) });
+  });
   return frames;
 }
 
