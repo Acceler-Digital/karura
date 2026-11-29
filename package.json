@@ -31,6 +31,7 @@
   "files": [
     "cli/bin",
     "cli/lib",
+    "cli/assets",
     ".claude",
     "scripts/check-markers.sh",
     "CLAUDE.md",

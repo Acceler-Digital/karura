@@ -1,71 +1,94 @@
 #!/usr/bin/env node
 import path from 'node:path';
 import { parseArgs } from 'node:util';
+import { renderBanner } from '../lib/banner.js';
 import { MANIFEST_FILE, VERSION, applyPlan, isHomeDirectory, planInit } from '../lib/init.js';
 
 const EXIT_CODE = { SUCCESS: 0, FAILURE: 1, USAGE_ERROR: 2 };
 
 const HELP_TEXT = `KARURA v${VERSION}
 
-使い方:
-  karura init [dir]   KARURA のスキル・規約一式を dir(既定: カレントディレクトリ)に導入する
+Usage:
+  karura init [dir]   Install KARURA's skills and conventions into dir (default: current directory)
 
-オプション:
-  --dry-run           書き込まずに、行う操作の一覧だけを表示する
-  --force             内容が異なる既存ファイルを上書きする
-  -h, --help          このヘルプを表示する
-  -v, --version       バージョンを表示する
+Options:
+  --dry-run           Show what would be done without writing anything
+  --force             Overwrite existing files whose content differs
+  -h, --help          Show this help
+  -v, --version       Show the version
 `;
 
-const ACTION_LABELS = {
-  create: '作成',
-  overwrite: '上書き',
-  merge: '統合',
-  skip: '変更なし',
-  conflict: '衝突',
+const PLAN_LABELS = {
+  create: 'create',
+  overwrite: 'overwrite',
+  merge: 'merge',
+  skip: 'unchanged',
+  conflict: 'conflict',
 };
+// 導入後に、利用者の既存のファイルに手を入れたものだけを示す。導入記録は KARURA が管理するので示さない
+const CHANGED_EXISTING_LABELS = {
+  overwrite: 'overwritten',
+  merge: 'merged',
+};
+
+const FIRST_SKILL = '/d1-business-requirement-document';
 
 class UsageError extends Error {}
 
-const formatStep = (step) => `${step.relativePath}${step.reason ? `(${step.reason})` : ''}`;
+const formatStep = (label, step) =>
+  `  ${label ? label.padEnd(13) : ''}${step.relativePath}${step.reason ? ` (${step.reason})` : ''}`;
 
 function printPlan(steps, targetDir) {
-  for (const step of steps) console.log(`${ACTION_LABELS[step.action]}\t${formatStep(step)}`);
-  console.log(`\n書き込みは行っていません(--dry-run)。導入先: ${targetDir}`);
+  for (const step of steps) console.log(formatStep(PLAN_LABELS[step.action], step));
+  console.log(`\nDry run: nothing was written to ${targetDir}`);
 }
 
 function printConflicts(conflicts) {
-  console.error('次のファイルに書き込めないため、何も変更せずに終了しました。');
-  for (const step of conflicts) console.error(`  ${formatStep(step)}`);
+  console.error('Nothing was changed because the following files cannot be written:');
+  for (const step of conflicts) console.error(formatStep(null, step));
   if (conflicts.every((step) => step.forceable)) {
-    console.error('\n上書きしてよい場合は --force を付けて再実行してください。');
+    console.error('\nTo overwrite them, run again with --force.');
   } else {
-    console.error('\n--force を付けても書き込まないものがあります。該当するものを直すか取り除いてから、再実行してください。');
+    console.error('\nSome of them cannot be written even with --force. Fix or remove them, then run again.');
   }
+}
+
+// 導入先へ移動するコマンド。導入先がカレントディレクトリなら null を返す。
+// カレントディレクトリの中なら相対パスで、外なら絶対パスで示す
+function toCdCommand(targetDir) {
+  const relativePath = path.relative(process.cwd(), targetDir);
+  if (relativePath === '') return null;
+  const isOutsideCwd =
+    relativePath === '..' || relativePath.startsWith(`..${path.sep}`) || path.isAbsolute(relativePath);
+  const cdPath = isOutsideCwd ? targetDir : relativePath;
+  return `cd ${/\s/.test(cdPath) ? `"${cdPath}"` : cdPath}`;
+}
+
+function printNextSteps(targetDir) {
+  const cdCommand = toCdCommand(targetDir);
+  const startCommands = cdCommand ? [cdCommand, 'claude'] : ['claude'];
+  console.log('\nNext steps:');
+  console.log('  1. Start Claude Code in your project:');
+  for (const command of startCommands) console.log(`       ${command}`);
+  console.log('  2. In Claude Code, create your first artifact, the business requirements document:');
+  console.log(`       ${FIRST_SKILL}`);
 }
 
 function printSummary(steps, targetDir) {
-  // 既存のファイルに手を入れた操作だけは、1 件ずつ示す
+  console.log(`KARURA has been installed into ${targetDir}`);
   for (const step of steps) {
-    if (step.action === 'overwrite' || step.action === 'merge') {
-      console.log(`${ACTION_LABELS[step.action]}\t${step.relativePath}`);
-    }
+    const label = CHANGED_EXISTING_LABELS[step.action];
+    if (label && step.relativePath !== MANIFEST_FILE) console.log(formatStep(label, step));
   }
-  const counts = ['create', 'overwrite', 'merge', 'skip']
-    .map((action) => [action, steps.filter((step) => step.action === action).length])
-    .filter(([, count]) => count > 0)
-    .map(([action, count]) => `${ACTION_LABELS[action]} ${count}`)
-    .join('、');
-  console.log(`KARURA v${VERSION} を ${targetDir} に導入しました(${counts})。`);
-  console.log(`${MANIFEST_FILE} は今後の更新で使う導入記録です。リポジトリにコミットしてください。`);
-  console.log('\n次の手順: 導入先で Claude Code を起動し、/d1-business-requirement-document を実行してください。');
+  printNextSteps(targetDir);
 }
 
 function runInit(dir, { force, dryRun }) {
+  console.log(renderBanner(VERSION));
   const targetDir = path.resolve(dir);
   if (isHomeDirectory(targetDir)) {
-    console.error('ホームフォルダには導入できません。ここに入れると、すべてのプロジェクトの Claude Code の設定が変わるためです。');
-    console.error('プロジェクトのフォルダで実行するか、karura init <プロジェクトのフォルダ> のように指定してください。');
+    console.error('KARURA cannot be installed into your home directory: it would change Claude Code settings for every project.');
+    console.error('Run it in your project directory, or pass one: karura init <project-dir>');
     return EXIT_CODE.FAILURE;
   }
   const steps = planInit(targetDir, { force });
@@ -116,19 +139,19 @@ function main(argv) {
     return EXIT_CODE.SUCCESS;
   }
   if (command === 'init') {
-    if (commandArgs.length > 1) throw new UsageError('init に渡せるディレクトリは 1 つだけです。');
+    if (commandArgs.length > 1) throw new UsageError('init takes at most one directory.');
     const [dir = '.'] = commandArgs;
     return runInit(dir, { force: options.force, dryRun: options['dry-run'] });
   }
-  throw new UsageError(`不明なコマンドです: ${command}`);
+  throw new UsageError(`Unknown command: ${command}`);
 }
 
 try {
   process.exitCode = main(process.argv.slice(2));
 } catch (error) {
-  console.error(`エラー: ${error.message}`);
+  console.error(`Error: ${error.message}`);
   if (error instanceof UsageError) {
-    console.error('\n使い方は --help を付けて実行すると確認できます。');
+    console.error("\nRun 'karura --help' for usage.");
     process.exitCode = EXIT_CODE.USAGE_ERROR;
   } else {
     process.exitCode = EXIT_CODE.FAILURE;

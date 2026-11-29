@@ -116,10 +116,10 @@ function findUnwritableReason(targetDir, relativePath) {
     }
     const displayPath = toDisplayPath(targetDir, currentPath);
     const isLastSegment = index === segments.length - 1;
-    if (stat.isSymbolicLink()) return `${displayPath} がシンボリックリンクです`;
-    if (!isLastSegment && !stat.isDirectory()) return `${displayPath} がフォルダではありません`;
-    if (isLastSegment && !stat.isFile()) return 'ファイルではないものが置かれています';
-    if (isLastSegment && stat.nlink > 1) return '別の場所のファイルとハードリンクでつながっています';
+    if (stat.isSymbolicLink()) return `${displayPath} is a symbolic link`;
+    if (!isLastSegment && !stat.isDirectory()) return `${displayPath} is not a directory`;
+    if (isLastSegment && !stat.isFile()) return 'not a regular file';
+    if (isLastSegment && stat.nlink > 1) return 'hard-linked to another file';
   }
   return null;
 }
@@ -141,7 +141,7 @@ function findPermissionDeniedReason(step, targetDir) {
     fs.accessSync(checkedPath, fs.constants.W_OK);
     return null;
   } catch {
-    return `${toDisplayPath(targetDir, checkedPath)} に書き込む権限がありません`;
+    return `no write permission for ${toDisplayPath(targetDir, checkedPath)}`;
   }
 }
 
@@ -153,7 +153,7 @@ function planSettingsMerge(karuraContent, destPath) {
     existingSettings = JSON.parse(existingContent.toString('utf8').replace(/^\uFEFF/, ''));
   } catch {
     // 利用者の deny 設定などを失わないよう、--force を付けても上書きしない
-    return { action: 'conflict', reason: 'JSON として読めません', forceable: false };
+    return { action: 'conflict', reason: 'not valid JSON', forceable: false };
   }
   const karuraSettings = JSON.parse(karuraContent.toString('utf8'));
   const mergedSettings = addMissing(existingSettings, karuraSettings);
@@ -177,7 +177,7 @@ function planFile(relativePath, targetDir, { force }) {
   if (relativePath === SETTINGS_FILE) return { ...step, ...planSettingsMerge(content, destPath) };
   if (content.equals(fs.readFileSync(destPath))) return { ...step, action: 'skip', content };
   if (force) return { ...step, action: 'overwrite', content };
-  return { ...step, action: 'conflict', reason: '既存のファイルと内容が異なります', forceable: true };
+  return { ...step, action: 'conflict', reason: 'differs from the existing file', forceable: true };
 }
 
 /** @returns {Step} */
@@ -219,7 +219,7 @@ function addExecutePermission(filePath) {
 /** @param {Step[]} steps */
 export function applyPlan(steps) {
   if (steps.some((step) => step.action === 'conflict')) {
-    throw new Error('衝突があるため書き込めません。');
+    throw new Error('Cannot write files while there are conflicts.');
   }
   for (const step of steps) {
     if (!WRITE_ACTIONS.has(step.action)) continue;
