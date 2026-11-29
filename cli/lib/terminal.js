@@ -1,0 +1,65 @@
+// 端末の機能(記号や色を表示できるか)を調べ、それに合わせて出力を飾る。飾りに使う配色も、ここで定める
+
+export const ANSI_RESET = '\x1b[0m';
+// ロゴに左上から右下へ掛けるグラデーションの色(RGB、左から順に)。ブランドの配色が決まったら差し替える。
+// ロゴに合わせてグレーを基調にし、右端にだけ控えめな赤茶を差す。
+// 白い背景でも黒い背景でも読めるよう、どの色も中間の明るさにして、両方とのコントラスト比を 3.5:1 以上にしている
+export const LOGO_GRADIENT = [
+  [125, 125, 128],
+  [135, 132, 132],
+  [150, 138, 132],
+  [180, 110, 85],
+];
+// 強調に使う色。ロゴのグラデーションの終わりの赤茶にそろえる
+const ACCENT_COLOR = LOGO_GRADIENT.at(-1);
+
+/**
+ * ブロック文字や絵文字などの記号を、崩さずに表示できる端末か。
+ * - 日本語環境の Windows では、従来のコンソールや Git Bash で記号が 2 文字幅で表示されて崩れる。
+ *   そのため Windows では、Windows Terminal と VS Code のターミナルに限る
+ * - Linux のコンソール画面(TERM=linux)や機能のない端末(TERM=dumb)は、記号を表示できないことがある
+ * - 文字コードが UTF-8 でない端末では、記号が文字化けする
+ */
+export function canDrawSymbols({ platform = process.platform, env = process.env } = {}) {
+  if (platform === 'win32') return Boolean(env.WT_SESSION) || env.TERM_PROGRAM === 'vscode';
+  if (env.TERM === 'linux' || env.TERM === 'dumb') return false;
+  const locale = env.LC_ALL || env.LC_CTYPE || env.LANG || '';
+  return /utf-?8/i.test(locale);
+}
+
+/**
+ * 端末が使える色の数。Node が NO_COLOR・FORCE_COLOR・TERM などの環境変数から判定した結果に従う。
+ * @returns {'none' | 'ansi256' | 'truecolor'}
+ */
+export function detectColorMode(stream) {
+  const colorDepth = stream.getColorDepth?.() ?? 1;
+  if (colorDepth >= 24) return 'truecolor';
+  if (colorDepth >= 8) return 'ansi256';
+  return 'none';
+}
+
+// 文字色を変えるエスケープシーケンス。256 色の端末では、6 段階 × RGB の色(16〜231 番)のうち近いものに丸める
+export function foregroundColor([red, green, blue], colorMode) {
+  if (colorMode === 'truecolor') return `\x1b[38;2;${red};${green};${blue}m`;
+  const toLevel = (value) => (value < 48 ? 0 : value < 115 ? 1 : Math.floor((value - 35) / 40));
+  return `\x1b[38;5;${16 + 36 * toLevel(red) + 6 * toLevel(green) + toLevel(blue)}m`;
+}
+
+/**
+ * 出力先に合わせて文字を飾る関数をまとめて返す。
+ * 端末でない(パイプやファイルに渡す)ときや、記号・色を表示できない端末では、飾らずにそのまま返す。
+ */
+export function createDecorator(stream = process.stdout, options = {}) {
+  const isTerminal = Boolean(stream.isTTY);
+  const canShowEmoji = isTerminal && canDrawSymbols(options);
+  const colorMode = isTerminal ? detectColorMode(stream) : 'none';
+  const style = (start, end) => (text) => (colorMode === 'none' ? text : `${start}${text}${end}`);
+  return {
+    // 絵文字のあとに空白を 1 つ置く。表示できない端末では何も出さない
+    emoji: (emoji) => (canShowEmoji ? `${emoji} ` : ''),
+    bold: style('\x1b[1m', '\x1b[22m'),
+    accent: style(foregroundColor(ACCENT_COLOR, colorMode), '\x1b[39m'),
+    // 利用者が入力するコマンドは、水色で目立たせる
+    command: style('\x1b[36m', '\x1b[39m'),
+  };
+}

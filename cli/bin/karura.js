@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 import path from 'node:path';
 import { parseArgs } from 'node:util';
-import { renderBanner } from '../lib/banner.js';
+import { showBanner } from '../lib/banner.js';
+import { createDecorator } from '../lib/terminal.js';
 import { MANIFEST_FILE, VERSION, applyPlan, isHomeDirectory, planInit } from '../lib/init.js';
 
 const EXIT_CODE = { SUCCESS: 0, FAILURE: 1, USAGE_ERROR: 2 };
@@ -32,6 +33,8 @@ const CHANGED_EXISTING_LABELS = {
 };
 
 const FIRST_SKILL = '/d1-business-requirement-document';
+
+const decorate = createDecorator(process.stdout);
 
 class UsageError extends Error {}
 
@@ -67,15 +70,16 @@ function toCdCommand(targetDir) {
 function printNextSteps(targetDir) {
   const cdCommand = toCdCommand(targetDir);
   const startCommands = cdCommand ? [cdCommand, 'claude'] : ['claude'];
-  console.log('\nNext steps:');
+  console.log(`\n${decorate.emoji('🚀')}${decorate.bold('Next steps')}`);
   console.log('  1. Start Claude Code in your project:');
-  for (const command of startCommands) console.log(`       ${command}`);
+  for (const command of startCommands) console.log(`       ${decorate.command(command)}`);
   console.log('  2. In Claude Code, create your first artifact, the business requirements document:');
-  console.log(`       ${FIRST_SKILL}`);
+  console.log(`       ${decorate.command(FIRST_SKILL)}`);
 }
 
 function printSummary(steps, targetDir) {
-  console.log(`KARURA has been installed into ${targetDir}`);
+  console.log(`${decorate.emoji('🎉')}${decorate.bold(decorate.accent('KARURA is ready!'))}`);
+  console.log(`   Installed into ${targetDir}`);
   for (const step of steps) {
     const label = CHANGED_EXISTING_LABELS[step.action];
     if (label && step.relativePath !== MANIFEST_FILE) console.log(formatStep(label, step));
@@ -83,8 +87,8 @@ function printSummary(steps, targetDir) {
   printNextSteps(targetDir);
 }
 
-function runInit(dir, { force, dryRun }) {
-  console.log(renderBanner(VERSION));
+async function runInit(dir, { force, dryRun }) {
+  await showBanner(VERSION);
   const targetDir = path.resolve(dir);
   if (isHomeDirectory(targetDir)) {
     console.error('KARURA cannot be installed into your home directory: it would change Claude Code settings for every project.');
@@ -126,7 +130,7 @@ function parseCommandLine(argv) {
   }
 }
 
-function main(argv) {
+async function main(argv) {
   const { values: options, positionals } = parseCommandLine(argv);
   const [command, ...commandArgs] = positionals;
 
@@ -147,7 +151,7 @@ function main(argv) {
 }
 
 try {
-  process.exitCode = main(process.argv.slice(2));
+  process.exitCode = await main(process.argv.slice(2));
 } catch (error) {
   console.error(`Error: ${error.message}`);
   if (error instanceof UsageError) {

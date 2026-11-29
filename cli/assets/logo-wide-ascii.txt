@@ -1,0 +1,14 @@
+
+          "MMMMMMMb
+           dMMMMb "
+     ..gMMMMMMMMMMMMg..
+   .dMMMMMMMMMMMMMMMMMMb.    MMM    MMM    .dMMMMMMM   MMMMMMMMMM   MMM    MMM   MMMMMMMMMM    .dMMMMMMM
+  MMMMMMMMMMMMMMMMMMMMMMMM   MMM    MMM   dMMP   MMM   MMM    MMM   MMM    MMM   MMM    MMM   dMMP   MMM
+  MMMMMMMYMMMMMMMMYMMMMMMM   MMM   .MMP   MMM    MMM   MMM   .MMP   MMM    MMM   MMM   .MMP   MMM    MMM
+  MMMMMMM MMMMMMMM MMMMMMM   MMMMMMMMP    MMMMMMMMMM   MMMMMMMMP    MMM    MMM   MMMMMMMMP    MMMMMMMMMM
+  MMMMMMM YMMMMMMP MMMMMMM   MMM  YMMb    MMM    MMM   MMM  YMMb    MMM    MMM   MMM  YMMb    MMM    MMM
+  MMMMMP"  YMMMMP  "YMMMMM   MMM   YMMb   MMM    MMM   MMM   YMMb   YMMb   MMM   MMM   YMMb   MMM    MMM
+  MMMP"     YMMP     "YMMM   MMM    YMM   MMM    MMM   MMM    YMM    "YMMMMMMM   MMM    YMM   MMM    MMM
+  MP"      .dMMb.      "YM
+          dMMMMMMb           Enterprise AI-Driven Development Framework  v{version}
+
