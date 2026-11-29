@@ -8,7 +8,7 @@
     "パッケージ名を @acceler-digital/karura としているのは、karura という名前が既存のパッケージ karma と似ているとして、npm に登録を拒否されたためです。組織の名前付きのパッケージは既定で非公開になるため、publishConfig で公開に設定しています。"
   ],
   "name": "@acceler-digital/karura",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "エンタープライズ向けAI駆動開発総合フレームワーク KARURA のスキル・規約一式をプロジェクトに導入するCLI",
   "keywords": [
     "karura",
