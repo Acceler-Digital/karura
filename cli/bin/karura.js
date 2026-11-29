@@ -88,7 +88,6 @@ function printSummary(steps, targetDir) {
 }
 
 async function runInit(dir, { force, dryRun }) {
-  await showBanner(VERSION);
   const targetDir = path.resolve(dir);
   if (isHomeDirectory(targetDir)) {
     console.error('KARURA cannot be installed into your home directory: it would change Claude Code settings for every project.');
@@ -99,6 +98,8 @@ async function runInit(dir, { force, dryRun }) {
   const conflicts = steps.filter((step) => step.action === 'conflict');
   const hasConflicts = conflicts.length > 0;
 
+  // ロゴは導入できるときだけ表示する。導入できない場所で演出を見せると、成功したように見えてしまう
+  if (!hasConflicts) await showBanner(VERSION);
   if (dryRun) {
     printPlan(steps, targetDir);
     // 本番で衝突するなら、dry-run でも失敗として返す

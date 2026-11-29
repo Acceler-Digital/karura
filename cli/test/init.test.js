@@ -26,6 +26,15 @@ const makeTempDir = () => fs.mkdtempSync(path.join(TEST_ROOT, `${tempDirCount++}
 const runKarura = (...args) => runKaruraWith({}, ...args);
 const runKaruraWith = (spawnOptions, ...args) =>
   spawnSync(process.execPath, [KARURA_BIN, ...args], { encoding: 'utf8', ...spawnOptions });
+// 出力を端末とみなして karura を動かす。ロゴを表示するかどうかを確かめるために使う。
+// アニメーションは止め、ロゴを 1 回で書き出させる
+const PRETEND_TERMINAL = 'Object.assign(process.stdout, { isTTY: true, columns: 120, getColorDepth: () => 24 });';
+const runKaruraInTerminal = (spawnOptions, ...args) =>
+  spawnSync(
+    process.execPath,
+    ['--import', `data:text/javascript,${encodeURIComponent(PRETEND_TERMINAL)}`, KARURA_BIN, ...args],
+    { encoding: 'utf8', ...spawnOptions, env: { ...(spawnOptions.env ?? process.env), KARURA_NO_ANIMATION: '1' } },
+  );
 const readFile = (dir, relativePath) => fs.readFileSync(path.join(dir, relativePath));
 const writeFile = (dir, relativePath, content) => {
   fs.mkdirSync(path.dirname(path.join(dir, relativePath)), { recursive: true });
@@ -292,6 +301,27 @@ test('ホームフォルダには導入しない', () => {
     assert.match(result.stderr, /cannot be installed into your home directory/);
   }
   assert.deepEqual(fs.readdirSync(homeDir), []);
+});
+
+test('導入できないときは、ロゴを表示しない', () => {
+  const tagline = /Enterprise AI-Driven Development Framework/;
+  // 導入できるときは、ロゴを表示する
+  const installed = runKaruraInTerminal({}, 'init', makeTempDir());
+  assert.equal(installed.status, 0, installed.stderr);
+  assert.match(installed.stdout, tagline);
+
+  const homeDir = makeTempDir();
+  const home = runKaruraInTerminal({ env: { ...process.env, HOME: homeDir, USERPROFILE: homeDir } }, 'init', homeDir);
+  assert.equal(home.status, 1);
+  assert.doesNotMatch(home.stdout, tagline);
+
+  const dir = makeTempDir();
+  writeFile(dir, 'CLAUDE.md', '# 既存の規約\n');
+  for (const args of [['init', dir], ['init', dir, '--dry-run']]) {
+    const conflicted = runKaruraInTerminal({}, ...args);
+    assert.equal(conflicted.status, 1, args.join(' '));
+    assert.doesNotMatch(conflicted.stdout, tagline, args.join(' '));
+  }
 });
 
 test('記号は、崩さずに表示できる端末でだけ使う', () => {
