@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after, test } from 'node:test';
+import { canDrawBlockLogo, renderBanner } from '../lib/banner.js';
 import { MANIFEST_FILE, PACKAGE_ROOT, VERSION, addMissing, listFilesToCopy } from '../lib/init.js';
 
 const KARURA_BIN = path.join(PACKAGE_ROOT, 'cli', 'bin', 'karura.js');
@@ -61,6 +62,25 @@ test('空のディレクトリに全ファイルを作成し、導入記録を�
   }
 });
 
+test('導入するとバナーと次の手順を表示し、ファイル数は表示しない', () => {
+  const dir = makeTempDir();
+  const result = runKaruraWith({ cwd: dir }, 'init');
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Enterprise AI-Driven Development Framework/);
+  assert.match(result.stdout, /^ {7}claude$/m);
+  assert.match(result.stdout, /^ {7}\/d1-business-requirement-document$/m);
+  // 導入先がカレントディレクトリなら、移動のコマンドは出さない
+  assert.doesNotMatch(result.stdout, /^ +cd /m);
+  assert.doesNotMatch(result.stdout, /\d+ files?/);
+});
+
+test('導入先がカレントディレクトリと違えば、移動のコマンドも示す', () => {
+  const root = makeTempDir();
+  const result = runKaruraWith({ cwd: root }, 'init', path.join('my project', 'app'));
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(result.stdout.includes(`       cd "${path.join('my project', 'app')}"\n       claude\n`));
+});
+
 test('存在しないディレクトリを指定すると作成する', () => {
   const dir = path.join(makeTempDir(), 'new', 'project');
   assert.equal(runKarura('init', dir).status, 0);
@@ -71,7 +91,8 @@ test('--dry-run は何も書き込まない', () => {
   const dir = makeTempDir();
   const result = runKarura('init', dir, '--dry-run');
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /作成\tCLAUDE\.md/);
+  assert.match(result.stdout, /create +CLAUDE\.md/);
+  assert.match(result.stdout, /Dry run: nothing was written/);
   assert.deepEqual(fs.readdirSync(dir), []);
 });
 
@@ -80,8 +101,8 @@ test('内容が異なる既存ファイルがあると、何も書き込まず�
   writeFile(dir, 'CLAUDE.md', '# 既存の規約\n');
   const result = runKarura('init', dir);
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /CLAUDE\.md\(既存のファイルと内容が異なります\)/);
-  assert.match(result.stderr, /上書きしてよい場合は --force/);
+  assert.match(result.stderr, /CLAUDE\.md \(differs from the existing file\)/);
+  assert.match(result.stderr, /run again with --force/);
   assert.equal(readFile(dir, 'CLAUDE.md').toString('utf8'), '# 既存の規約\n');
   assert.deepEqual(fs.readdirSync(dir), ['CLAUDE.md']);
 });
@@ -91,7 +112,7 @@ test('--dry-run でも衝突があれば終了コード 1 を返す', () => {
   writeFile(dir, 'CLAUDE.md', '# 既存の規約\n');
   const result = runKarura('init', dir, '--dry-run');
   assert.equal(result.status, 1);
-  assert.match(result.stdout, /衝突\tCLAUDE\.md/);
+  assert.match(result.stdout, /conflict +CLAUDE\.md/);
 });
 
 test('--force は内容が異なる既存ファイルを上書きする', () => {
@@ -99,7 +120,7 @@ test('--force は内容が異なる既存ファイルを上書きする', () => 
   writeFile(dir, 'CLAUDE.md', '# 既存の規約\n');
   const result = runKarura('init', dir, '--force');
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /上書き\tCLAUDE\.md/);
+  assert.match(result.stdout, /overwritten +CLAUDE\.md/);
   assert.ok(readFile(dir, 'CLAUDE.md').equals(readFile(PACKAGE_ROOT, 'CLAUDE.md')));
 });
 
@@ -108,7 +129,7 @@ test('同じ内容の既存ファイルは衝突にせず、再実行できる',
   assert.equal(runKarura('init', dir).status, 0);
   const result = runKarura('init', dir);
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /変更なし \d+/);
+  assert.match(result.stdout, /KARURA has been installed/);
 });
 
 test('ファイルの位置にディレクトリがあると、--force を付けても止まる', () => {
@@ -116,8 +137,8 @@ test('ファイルの位置にディレクトリがあると、--force を付け
   fs.mkdirSync(path.join(dir, 'CLAUDE.md'));
   const result = runKarura('init', dir, '--force');
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /CLAUDE\.md\(ファイルではないものが置かれています\)/);
-  assert.match(result.stderr, /--force を付けても書き込まないものがあります/);
+  assert.match(result.stderr, /CLAUDE\.md \(not a regular file\)/);
+  assert.match(result.stderr, /cannot be written even with --force/);
 });
 
 test('シンボリックリンクのファイルは、--force を付けてもたどらずに止まる', skipOnWindows, () => {
@@ -131,7 +152,7 @@ test('シンボリックリンクのファイルは、--force を付けてもた
   for (const extraArgs of [[], ['--force']]) {
     const result = runKarura('init', dir, ...extraArgs);
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /\.karura\/manifest\.json\(\.karura\/manifest\.json がシンボリックリンクです\)/);
+    assert.match(result.stderr, /\.karura\/manifest\.json \(\.karura\/manifest\.json is a symbolic link\)/);
   }
   assert.equal(fs.readFileSync(outsideFile, 'utf8'), '大事なファイル\n');
   assert.deepEqual(fs.readdirSync(dir), ['.karura']);
@@ -147,7 +168,7 @@ test('シンボリックリンクのフォルダは、たどらずに止まる',
 
   const result = runKarura('init', dir);
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /scripts\/check-markers\.sh\(scripts がシンボリックリンクです\)/);
+  assert.match(result.stderr, /scripts\/check-markers\.sh \(scripts is a symbolic link\)/);
   assert.deepEqual(fs.readdirSync(outsideDir), []);
   assert.deepEqual(fs.readdirSync(dir), ['scripts']);
 });
@@ -157,7 +178,7 @@ test('途中のパスにファイルがあると、何も書き込まずに止�
   writeFile(dir, 'scripts', 'not a directory\n');
   const result = runKarura('init', dir, '--force');
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /scripts\/check-markers\.sh\(scripts がフォルダではありません\)/);
+  assert.match(result.stderr, /scripts\/check-markers\.sh \(scripts is not a directory\)/);
   assert.deepEqual(fs.readdirSync(dir), ['scripts']);
 });
 
@@ -183,7 +204,7 @@ test('既存の settings.json は、導入先の設定を残したまま KARURA 
   writeFile(dir, '.claude/settings.json', JSON.stringify(existingSettings));
   const result = runKarura('init', dir);
   assert.equal(result.status, 0, result.stderr);
-  assert.match(result.stdout, /統合\t\.claude\/settings\.json/);
+  assert.match(result.stdout, /merged +\.claude\/settings\.json/);
   assert.deepEqual(readSettings(dir), addMissing(existingSettings, KARURA_SETTINGS));
 });
 
@@ -201,7 +222,7 @@ test('JSON として読めない settings.json は、--force を付けても上�
   for (const extraArgs of [[], ['--force']]) {
     const result = runKarura('init', dir, ...extraArgs);
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /settings\.json\(JSON として読めません\)/);
+    assert.match(result.stderr, /settings\.json \(not valid JSON\)/);
   }
   assert.equal(readFile(dir, '.claude/settings.json').toString('utf8'), '{ invalid');
 });
@@ -225,7 +246,7 @@ test('ハードリンクのファイルは、--force を付けても書き込ま
 
   const result = runKarura('init', dir, '--force');
   assert.equal(result.status, 1);
-  assert.match(result.stderr, /CLAUDE\.md\(別の場所のファイルとハードリンクでつながっています\)/);
+  assert.match(result.stderr, /CLAUDE\.md \(hard-linked to another file\)/);
   assert.equal(fs.readFileSync(outsideFile, 'utf8'), '大事なファイル\n');
 });
 
@@ -245,7 +266,7 @@ test('書き込む権限のないフォルダがあると、何も書き込ま�
   try {
     const result = runKarura('init', dir);
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /scripts\/check-markers\.sh\(scripts に書き込む権限がありません\)/);
+    assert.match(result.stderr, /scripts\/check-markers\.sh \(no write permission for scripts\)/);
     assert.deepEqual(fs.readdirSync(dir), ['scripts']);
   } finally {
     fs.chmodSync(readOnlyDir, 0o755);
@@ -258,9 +279,31 @@ test('ホームフォルダには導入しない', () => {
   for (const [spawnOptions, args] of [[{ env }, ['init', homeDir]], [{ env, cwd: homeDir }, ['init']]]) {
     const result = runKaruraWith(spawnOptions, ...args);
     assert.equal(result.status, 1);
-    assert.match(result.stderr, /ホームフォルダには導入できません/);
+    assert.match(result.stderr, /cannot be installed into your home directory/);
   }
   assert.deepEqual(fs.readdirSync(homeDir), []);
+});
+
+test('記号を使ったロゴは、崩れずに表示できる端末でだけ使う', () => {
+  const wideTerminal = { isTTY: true, columns: 120 };
+  const mac = { platform: 'darwin', env: {} };
+  assert.equal(canDrawBlockLogo(wideTerminal, 80, mac), true);
+  assert.equal(canDrawBlockLogo({ isTTY: false }, 80, mac), true);
+  assert.equal(canDrawBlockLogo({ isTTY: true, columns: 60 }, 80, mac), false);
+  assert.equal(canDrawBlockLogo(wideTerminal, 80, { platform: 'win32', env: {} }), false);
+  assert.equal(canDrawBlockLogo(wideTerminal, 80, { platform: 'win32', env: { WT_SESSION: 'id' } }), true);
+  assert.equal(canDrawBlockLogo(wideTerminal, 80, { platform: 'win32', env: { TERM_PROGRAM: 'vscode' } }), true);
+});
+
+test('ロゴのバージョンの位置には、KARURA のバージョンが入る', () => {
+  const wideTerminal = { isTTY: true, columns: 200 };
+  for (const platform of ['darwin', 'win32']) {
+    const banner = renderBanner(VERSION, wideTerminal, { platform, env: {} });
+    assert.ok(banner.includes(`v${VERSION}`), platform);
+    assert.ok(!banner.includes('{version}'), platform);
+  }
+  // 記号を表示できない端末向けの版は、ASCII だけで描く
+  assert.match(renderBanner(VERSION, wideTerminal, { platform: 'win32', env: {} }), /^[\x00-\x7f]*$/);
 });
 
 test('--version はパッケージのバージョンを表示する', () => {
