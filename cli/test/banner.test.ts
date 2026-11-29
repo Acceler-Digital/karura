@@ -1,4 +1,4 @@
-// karura init の冒頭に表示するロゴ(cli/lib/banner.js)のテスト
+// karura init の冒頭に表示するロゴ(cli/src/lib/banner.ts)のテスト
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
 import {
@@ -9,15 +9,17 @@ import {
   readLogos,
   shouldAnimate,
   showBanner,
-} from '../lib/banner.js';
-import { VERSION } from '../lib/init.js';
+  type BannerStream,
+} from '../src/lib/banner.ts';
+import { VERSION } from '../src/lib/init.ts';
+import type { ColorMode } from '../src/lib/terminal.ts';
 
 // write に渡された文字列を記録する、端末の代わり
-const fakeTerminal = (properties) => {
-  const written = [];
-  return { written, write: (text) => written.push(text), ...properties };
+const fakeTerminal = (properties: Omit<BannerStream, 'write'>) => {
+  const written: string[] = [];
+  return { written, write: (text: string) => written.push(text), ...properties };
 };
-const stripAnsi = (text) => text.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
+const stripAnsi = (text: string) => text.replace(/\x1b\[[0-9;?]*[A-Za-z]/g, '');
 
 describe('ロゴの選び方', () => {
   test('表示できるもののうち、端末の幅に収まる最大のものを選ぶ', () => {
@@ -64,15 +66,15 @@ describe('ロゴの選び方', () => {
 test('色を使える端末では、ロゴにグラデーションを掛け、キャッチコピーは薄く表示する', () => {
   const lines = ['  ##  ##', '  ######   Enterprise AI-Driven Development Framework  v1.0.0'];
   assert.deepEqual(colorizeLogo(lines, 'none'), lines);
-  for (const colorMode of ['truecolor', 'ansi256']) {
+  for (const colorMode of ['truecolor', 'ansi256'] satisfies ColorMode[]) {
     const colored = colorizeLogo(lines, colorMode);
     // 色を外せば元のロゴに戻る(位置がずれない)
     assert.deepEqual(colored.map(stripAnsi), lines, colorMode);
     assert.ok(colored.every((line) => line.endsWith('\x1b[0m')), colorMode);
-    assert.ok(colored[1].includes('\x1b[0m\x1b[2mEnterprise AI-Driven'), colorMode);
+    assert.ok(colored[1]?.includes('\x1b[0m\x1b[2mEnterprise AI-Driven'), colorMode);
   }
-  assert.match(colorizeLogo(lines, 'truecolor')[0], /\x1b\[38;2;\d+;\d+;\d+m/);
-  assert.match(colorizeLogo(lines, 'ansi256')[0], /\x1b\[38;5;\d+m/);
+  assert.match(colorizeLogo(lines, 'truecolor')[0] ?? '', /\x1b\[38;2;\d+;\d+;\d+m/);
+  assert.match(colorizeLogo(lines, 'ansi256')[0] ?? '', /\x1b\[38;5;\d+m/);
 });
 
 describe('アニメーション', () => {
@@ -87,16 +89,19 @@ describe('アニメーション', () => {
 
   test('ロゴを左から描き、最後のコマはアニメーションしないときと同じになる', () => {
     const logo = readLogos(VERSION).find((candidate) => candidate.fileName === 'logo.txt');
+    assert.ok(logo);
     const frames = animationFrames(logo, 'truecolor');
-    assert.deepEqual(frames.at(-1), colorizeLogo(logo.lines, 'truecolor'));
-    const visibleCount = (frame) => stripAnsi(frame.join('')).replace(/\s/g, '').length;
-    assert.ok(visibleCount(frames[0]) < visibleCount(frames.at(-1)));
+    const [firstFrame, lastFrame] = [frames[0], frames.at(-1)];
+    assert.ok(firstFrame && lastFrame);
+    assert.deepEqual(lastFrame, colorizeLogo(logo.lines, 'truecolor'));
+    const visibleCount = (frame: string[]) => stripAnsi(frame.join('')).replace(/\s/g, '').length;
+    assert.ok(visibleCount(firstFrame) < visibleCount(lastFrame));
     for (const frame of frames) {
       assert.equal(frame.length, logo.lines.length);
       // 描きかけのコマでも、見えている文字はロゴと同じ位置にある
       frame.forEach((line, row) => {
         [...stripAnsi(line)].forEach((char, column) => {
-          if (char !== ' ') assert.equal(char, logo.lines[row][column]);
+          if (char !== ' ') assert.equal(char, logo.lines[row]?.[column]);
         });
       });
     }

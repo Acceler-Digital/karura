@@ -2,8 +2,8 @@
 import path from 'node:path';
 import readline from 'node:readline';
 import { parseArgs } from 'node:util';
-import { showBanner } from '../lib/banner.js';
-import { createDecorator } from '../lib/terminal.js';
+import { showBanner } from '../lib/banner.ts';
+import { createDecorator } from '../lib/terminal.ts';
 import {
   MANIFEST_FILE,
   VERSION,
@@ -12,9 +12,12 @@ import {
   isInstalled,
   planInit,
   toKaruraCopyPath,
-} from '../lib/init.js';
+  type Action,
+  type ConflictStep,
+  type Step,
+} from '../lib/init.ts';
 
-const EXIT_CODE = { SUCCESS: 0, FAILURE: 1, USAGE_ERROR: 2 };
+const EXIT_CODE = { SUCCESS: 0, FAILURE: 1, USAGE_ERROR: 2 } as const;
 
 const HELP_TEXT = `KARURA v${VERSION}
 
@@ -28,7 +31,7 @@ Options:
   -v, --version       Show the version
 `;
 
-const PLAN_LABELS = {
+const PLAN_LABELS: Record<Action, string> = {
   create: 'create',
   overwrite: 'overwrite',
   merge: 'merge',
@@ -36,7 +39,7 @@ const PLAN_LABELS = {
   conflict: 'conflict',
 };
 // 導入後に、利用者の既存のファイルに手を入れたものだけを示す。導入記録は KARURA が管理するので示さない
-const CHANGED_EXISTING_LABELS = {
+const CHANGED_EXISTING_LABELS: Partial<Record<Action, string>> = {
   overwrite: 'overwritten',
   merge: 'merged',
 };
@@ -47,15 +50,21 @@ const decorate = createDecorator(process.stdout);
 
 class UsageError extends Error {}
 
-const formatStep = (label, step) =>
-  `  ${label ? label.padEnd(13) : ''}${step.relativePath}${step.reason ? ` (${step.reason})` : ''}`;
+const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-function printPlan(steps, targetDir) {
+/** 既存のファイルを残し、KARURA の版を別名で置く操作 */
+type KaruraCopyStep = Step & { keptPath: string };
+const isKaruraCopy = (step: Step): step is KaruraCopyStep => step.keptPath !== undefined;
+
+const formatStep = (label: string | null, step: Step) =>
+  `  ${label ? label.padEnd(13) : ''}${step.relativePath}${step.action === 'conflict' ? ` (${step.reason})` : ''}`;
+
+function printPlan(steps: Step[], targetDir: string): void {
   for (const step of steps) console.log(formatStep(PLAN_LABELS[step.action], step));
   console.log(`\nDry run: nothing was written to ${targetDir}`);
 }
 
-function printConflicts(conflicts) {
+function printConflicts(conflicts: ConflictStep[]): void {
   console.error('Nothing was changed because the following files cannot be written:');
   for (const step of conflicts) console.error(formatStep(null, step));
   if (conflicts.every((step) => step.forceable)) {
@@ -68,7 +77,7 @@ function printConflicts(conflicts) {
 
 // 導入先へ移動するコマンド。導入先がカレントディレクトリなら null を返す。
 // カレントディレクトリの中なら相対パスで、外なら絶対パスで示す
-function toCdCommand(targetDir) {
+function toCdCommand(targetDir: string): string | null {
   const relativePath = path.relative(process.cwd(), targetDir);
   if (relativePath === '') return null;
   const isOutsideCwd =
@@ -78,15 +87,14 @@ function toCdCommand(targetDir) {
 }
 
 // 2 つのパスの対応を、左側の幅をそろえて「左  ->  右」の形にする
-function formatPathPairs(pairs) {
+function formatPathPairs(pairs: [left: string, right: string][]): string[] {
   const width = Math.max(...pairs.map(([left]) => left.length));
   return pairs.map(([left, right]) => `${left.padEnd(width)}  ->  ${right}`);
 }
 
-/** @param {import('../lib/init.js').Step[]} karuraCopies 既存のファイルを残し、KARURA の版を別名で置いたもの */
-function printNextSteps(targetDir, karuraCopies) {
+function printNextSteps(targetDir: string, karuraCopies: KaruraCopyStep[]): void {
   const cdCommand = toCdCommand(targetDir);
-  const nextSteps = [];
+  const nextSteps: { title: string; lines: string[] }[] = [];
   if (karuraCopies.length > 0) {
     nextSteps.push({
       title: "Merge KARURA's versions into your files, then delete KARURA's versions:",
@@ -108,8 +116,8 @@ function printNextSteps(targetDir, karuraCopies) {
   }
 }
 
-function printSummary(steps, targetDir) {
-  const karuraCopies = steps.filter((step) => step.keptPath);
+function printSummary(steps: Step[], targetDir: string): void {
+  const karuraCopies = steps.filter(isKaruraCopy);
   // 導入済みのフォルダで再実行し、書き込むものがなかったときは、導入したように見せない
   if (steps.every((step) => step.action === 'skip')) {
     console.log(`${decorate.emoji('✅')}${decorate.bold('KARURA is already installed')}`);
@@ -122,21 +130,24 @@ function printSummary(steps, targetDir) {
   for (const step of steps) {
     const label = CHANGED_EXISTING_LABELS[step.action];
     // 別名で置いた KARURA の版は、次の手順で示す
-    if (label && step.relativePath !== MANIFEST_FILE && !step.keptPath) console.log(formatStep(label, step));
+    if (label && step.relativePath !== MANIFEST_FILE && !isKaruraCopy(step)) console.log(formatStep(label, step));
   }
   printNextSteps(targetDir, karuraCopies);
 }
 
+type ConflictResolution = 'keep' | 'overwrite' | 'cancel';
 // 既存のファイルと内容が違うときの選択肢。番号は表示の順
-const CONFLICT_CHOICES = { 1: 'keep', 2: 'overwrite', 3: 'cancel' };
+const CONFLICT_CHOICES = new Map<string, ConflictResolution>([
+  ['1', 'keep'],
+  ['2', 'overwrite'],
+  ['3', 'cancel'],
+]);
 
 /**
  * 内容の違う既存のファイルをどうするかを尋ねる。
  * Enter だけ・Esc・Ctrl+C・入力の終わり(Ctrl+D)は、何も変えずに済むキャンセルとみなす。
- * @param {import('../lib/init.js').Step[]} conflicts
- * @returns {Promise<'keep' | 'overwrite' | 'cancel'>}
  */
-async function chooseConflictResolution(conflicts) {
+async function chooseConflictResolution(conflicts: ConflictStep[]): Promise<ConflictResolution> {
   console.log("The following files already exist and differ from KARURA's versions:\n");
   for (const step of conflicts) console.log(`  ${step.relativePath}`);
   console.log('\nHow do you want to handle them?');
@@ -152,7 +163,7 @@ async function chooseConflictResolution(conflicts) {
   });
   // Ctrl+C や Esc を押されたら、入力を打ち切る
   prompt.on('SIGINT', () => prompt.close());
-  const onKeypress = (_text, key) => {
+  const onKeypress = (_text: string | undefined, key: readline.Key | undefined) => {
     if (key?.name === 'escape') prompt.close();
   };
   // readline は、端末からの入力をキー操作に分けて process.stdin に知らせる
@@ -164,7 +175,8 @@ async function chooseConflictResolution(conflicts) {
     for await (const line of prompt) {
       const answer = line.trim();
       if (answer === '') return 'cancel';
-      if (Object.hasOwn(CONFLICT_CHOICES, answer)) return CONFLICT_CHOICES[answer];
+      const choice = CONFLICT_CHOICES.get(answer);
+      if (choice) return choice;
       console.log('Please enter 1, 2, or 3.');
       prompt.prompt();
     }
@@ -177,7 +189,7 @@ async function chooseConflictResolution(conflicts) {
   }
 }
 
-async function runInit(dir, { force, dryRun }) {
+async function runInit(dir: string, { force, dryRun }: { force: boolean; dryRun: boolean }): Promise<number> {
   const targetDir = path.resolve(dir);
   if (isHomeDirectory(targetDir)) {
     console.error('KARURA cannot be installed into your home directory: it would change Claude Code settings for every project.');
@@ -221,7 +233,7 @@ async function runInit(dir, { force, dryRun }) {
   return EXIT_CODE.SUCCESS;
 }
 
-function parseCommandLine(argv) {
+function parseCommandLine(argv: string[]) {
   try {
     return parseArgs({
       args: argv,
@@ -234,11 +246,11 @@ function parseCommandLine(argv) {
       },
     });
   } catch (error) {
-    throw new UsageError(error.message);
+    throw new UsageError(messageOf(error));
   }
 }
 
-async function main(argv) {
+async function main(argv: string[]): Promise<number> {
   const { values: options, positionals } = parseCommandLine(argv);
   const [command, ...commandArgs] = positionals;
 
@@ -261,7 +273,7 @@ async function main(argv) {
 try {
   process.exitCode = await main(process.argv.slice(2));
 } catch (error) {
-  console.error(`Error: ${error.message}`);
+  console.error(`Error: ${messageOf(error)}`);
   if (error instanceof UsageError) {
     console.error("\nRun 'karura --help' for usage.");
     process.exitCode = EXIT_CODE.USAGE_ERROR;

@@ -1,7 +1,7 @@
-// 端末の機能を調べ、出力を飾る処理(cli/lib/terminal.js)のテスト
+// 端末の機能を調べ、出力を飾る処理(cli/src/lib/terminal.ts)のテスト
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canDrawSymbols, createDecorator, detectColorMode } from '../lib/terminal.js';
+import { canDrawSymbols, createDecorator, detectColorMode } from '../src/lib/terminal.ts';
 
 test('記号は、崩さずに表示できる端末でだけ使う', () => {
   assert.equal(canDrawSymbols({ platform: 'darwin', env: { TERM: 'xterm-256color', LANG: 'ja_JP.UTF-8' } }), true);

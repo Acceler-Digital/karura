@@ -3,7 +3,8 @@
     "このpackage.jsonは、npmパッケージであるkarura CLIの定義専用です。",
     "KARURAはエンタープライズでの利用を想定し、スキル一式をnpmパッケージに同梱しています。企業ではnpmを社内ミラー経由で使える一方、github.comへのアクセスは制限されていることがあるため、導入時の通信をnpmだけで完結させるためです。また、同梱にすることで、パッケージのバージョンとスキルのバージョンも常に一致する設計を想定しました。",
     "package.jsonの配置場所がルート配下にある意図は、npmはpackage.jsonのあるフォルダ配下のファイルしかパッケージに含められない仕様であり、スキル一式(.claude/skills/ 等)を同梱したいため、同じリポジトリ直下に置いています。",
-    "ここに依存パッケージを足すと、karura をインストールするたびに利用者がダウンロードすることになってしまうため、別の用途でNodeが必要になった場合は、このファイルには足さず、その都度置き方を検討してください。",
+    "dependencies に依存パッケージを足すと、karura をインストールするたびに利用者がダウンロードすることになってしまうため、別の用途でNodeが必要になった場合は、このファイルには足さず、その都度置き方を検討してください。devDependencies(TypeScript など開発にだけ使うもの)は、利用者のインストールでは入りません。",
+    "CLI は TypeScript で書いています。cli/src をビルドした cli/dist を公開し、テストは Node が型を取り除いて cli/test を直接動かします。そのため開発には、型を取り除いて動かせる Node 22.18 以上が要ります。利用者が動かすのはビルドした JavaScript なので、利用者の Node は engines のとおりです。",
     "files に並べたもののうち、cli/ 以外は karura init で導入先にコピーされます。files にはパスをそのまま書き、ワイルドカードは使わないでください。",
     "パッケージ名を @acceler-digital/karura としているのは、karura という名前が既存のパッケージ karma と似ているとして、npm に登録を拒否されたためです。組織の名前付きのパッケージは既定で非公開になるため、publishConfig で公開に設定しています。"
   ],
@@ -26,11 +27,10 @@
   "author": "Acceler Digital",
   "type": "module",
   "bin": {
-    "karura": "cli/bin/karura.js"
+    "karura": "cli/dist/bin/karura.js"
   },
   "files": [
-    "cli/bin",
-    "cli/lib",
+    "cli/dist",
     "cli/assets",
     ".claude",
     "scripts/check-markers.sh",
@@ -45,6 +45,13 @@
     "access": "public"
   },
   "scripts": {
-    "test": "node --test \"cli/test/*.test.js\""
+    "build": "node -e \"fs.rmSync('cli/dist', { recursive: true, force: true })\" && tsc -p cli/tsconfig.build.json",
+    "typecheck": "tsc -p cli",
+    "test": "npm run build && node --test \"cli/test/*.test.ts\"",
+    "prepack": "npm run build"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "typescript": "^7.0.2"
   }
 }

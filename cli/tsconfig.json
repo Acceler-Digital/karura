@@ -1,0 +1,23 @@
+// 型チェックの設定。エディタと npm run typecheck が使い、テストも含めて調べる。何も書き出さない。
+// 公開するファイルのビルドは、これを引き継いだ tsconfig.build.json で行う
+{
+  "compilerOptions": {
+    // package.json の engines の下限(Node 22)で動く書き方にする
+    "target": "es2023",
+    "lib": ["es2023"],
+    "module": "nodenext",
+    "moduleResolution": "nodenext",
+    "types": ["node"],
+    "strict": true,
+    // 配列やオブジェクトから取り出した値は、無いことがあるものとして扱う
+    "noUncheckedIndexedAccess": true,
+    // テストはビルドせず、Node が型を取り除いて直接動かす。そのため、型を取り除くだけで動く書き方に限る
+    "verbatimModuleSyntax": true,
+    "erasableSyntaxOnly": true,
+    // import には .ts のパスを書き、ビルドでは .js に書き換える
+    "rewriteRelativeImportExtensions": true,
+    "skipLibCheck": true,
+    "noEmit": true
+  },
+  "include": ["src", "test"]
+}
