@@ -45,6 +45,6 @@
     "access": "public"
   },
   "scripts": {
-    "test": "node --test"
+    "test": "node --test \"cli/test/*.test.js\""
   }
 }
