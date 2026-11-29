@@ -69,14 +69,29 @@ const isPlainObject = (value: unknown): value is Record<string, unknown> =>
   value !== null && typeof value === 'object' && !Array.isArray(value);
 // 実際に書き込む操作か
 const writesFile = (step: Step): step is WritableStep & { action: WriteAction } => WRITE_ACTIONS.has(step.action);
+// --force を付けても解消できない衝突にする
+const cannotWrite = (target: StepTarget, reason: string): ConflictStep => ({
+  ...target,
+  action: 'conflict',
+  reason,
+  forceable: false,
+});
+
+/**
+ * baseDir から見た targetPath の相対パス。targetPath が baseDir の外にあれば null を返す。
+ * targetPath が baseDir そのものなら、空文字を返す。
+ */
+export function relativePathInside(baseDir: string, targetPath: string): string | null {
+  const relativePath = path.relative(baseDir, targetPath);
+  // 別のドライブにあるときは、相対パスにできず絶対パスが返る
+  const isOutside = relativePath === '..' || relativePath.startsWith(`..${path.sep}`) || path.isAbsolute(relativePath);
+  return isOutside ? null : relativePath;
+}
 
 // 導入先の中のパスは導入先からの相対パスで示す。導入先そのものと導入先の外は絶対パスで示す
 function toDisplayPath(targetDir: string, absolutePath: string): string {
-  const relativePath = path.relative(targetDir, absolutePath);
-  const isOutsideTarget =
-    relativePath === '..' || relativePath.startsWith(`..${path.sep}`) || path.isAbsolute(relativePath);
-  if (relativePath === '' || isOutsideTarget) return absolutePath;
-  return toPosixPath(relativePath);
+  const relativePath = relativePathInside(targetDir, absolutePath);
+  return relativePath ? toPosixPath(relativePath) : absolutePath;
 }
 
 /** 導入先に、karura init で一度でも導入したことがあるか。導入すると、必ず導入記録を書く */
@@ -220,7 +235,7 @@ function planKaruraCopy({ relativePath, executable }: StepTarget, content: Buffe
   const copyPath = toKaruraCopyPath(relativePath);
   const step = { relativePath: copyPath, destPath: path.join(targetDir, copyPath), executable, keptPath: relativePath };
   const unwritableReason = findUnwritableReason(targetDir, copyPath);
-  if (unwritableReason) return { ...step, action: 'conflict', reason: unwritableReason, forceable: false };
+  if (unwritableReason) return cannotWrite(step, unwritableReason);
   return planWrite(step, content);
 }
 
@@ -232,11 +247,13 @@ function planFile(relativePath: string, targetDir: string, { force, keepExisting
   const step = { relativePath, destPath, executable };
 
   const unwritableReason = findUnwritableReason(targetDir, relativePath);
-  if (unwritableReason) return { ...step, action: 'conflict', reason: unwritableReason, forceable: false };
-  if (!fs.existsSync(destPath)) return { ...step, action: 'create', content };
-  if (relativePath === SETTINGS_FILE) return { ...step, ...planSettingsMerge(content, destPath) };
-  if (content.equals(fs.readFileSync(destPath))) return { ...step, action: 'skip', content };
-  if (force) return { ...step, action: 'overwrite', content };
+  if (unwritableReason) return cannotWrite(step, unwritableReason);
+  if (relativePath === SETTINGS_FILE && fs.existsSync(destPath)) {
+    return { ...step, ...planSettingsMerge(content, destPath) };
+  }
+  const write = planWrite(step, content);
+  // 上書きになるのは、既存のファイルと内容が違うとき。force でなければ、利用者のファイルを書き換えない
+  if (write.action !== 'overwrite' || force) return write;
   if (keepExisting) return planKaruraCopy(step, content, targetDir);
   return { ...step, action: 'conflict', reason: 'differs from the existing file', forceable: true };
 }
@@ -245,7 +262,7 @@ function planManifest(targetDir: string, fileSteps: Step[]): Step {
   const destPath = path.join(targetDir, MANIFEST_FILE);
   const step = { relativePath: MANIFEST_FILE, destPath, executable: false };
   const unwritableReason = findUnwritableReason(targetDir, MANIFEST_FILE);
-  if (unwritableReason) return { ...step, action: 'conflict', reason: unwritableReason, forceable: false };
+  if (unwritableReason) return cannotWrite(step, unwritableReason);
 
   // 衝突したファイルは内容を持たない。衝突があれば何も書き込まないので、除いて記録してかまわない
   const writableSteps = fileSteps.filter((fileStep) => fileStep.action !== 'conflict');
@@ -261,10 +278,9 @@ function planManifest(targetDir: string, fileSteps: Step[]): Step {
 export function planInit(targetDir: string, { force = false, keepExisting = false }: PlanOptions = {}): Step[] {
   const fileSteps = listFilesToCopy().map((relativePath) => planFile(relativePath, targetDir, { force, keepExisting }));
   const steps = [...fileSteps, planManifest(targetDir, fileSteps)];
-  return steps.map((step): Step => {
+  return steps.map((step) => {
     const permissionDeniedReason = findPermissionDeniedReason(step, targetDir);
-    if (!permissionDeniedReason) return step;
-    return { ...step, action: 'conflict', reason: permissionDeniedReason, forceable: false };
+    return permissionDeniedReason ? cannotWrite(step, permissionDeniedReason) : step;
   });
 }
 

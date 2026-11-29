@@ -11,6 +11,7 @@ import {
   isHomeDirectory,
   isInstalled,
   planInit,
+  relativePathInside,
   toKaruraCopyPath,
   type Action,
   type ConflictStep,
@@ -78,11 +79,9 @@ function printConflicts(conflicts: ConflictStep[]): void {
 // 導入先へ移動するコマンド。導入先がカレントディレクトリなら null を返す。
 // カレントディレクトリの中なら相対パスで、外なら絶対パスで示す
 function toCdCommand(targetDir: string): string | null {
-  const relativePath = path.relative(process.cwd(), targetDir);
+  const relativePath = relativePathInside(process.cwd(), targetDir);
   if (relativePath === '') return null;
-  const isOutsideCwd =
-    relativePath === '..' || relativePath.startsWith(`..${path.sep}`) || path.isAbsolute(relativePath);
-  const cdPath = isOutsideCwd ? targetDir : relativePath;
+  const cdPath = relativePath ?? targetDir;
   return `cd ${/\s/.test(cdPath) ? `"${cdPath}"` : cdPath}`;
 }
 
@@ -136,12 +135,26 @@ function printSummary(steps: Step[], targetDir: string): void {
 }
 
 type ConflictResolution = 'keep' | 'overwrite' | 'cancel';
-// 既存のファイルと内容が違うときの選択肢。番号は表示の順
-const CONFLICT_CHOICES = new Map<string, ConflictResolution>([
-  ['1', 'keep'],
-  ['2', 'overwrite'],
-  ['3', 'cancel'],
-]);
+// 既存のファイルと内容が違うときの選択肢。表示の順に 1 から番号を振り、利用者は番号で選ぶ。
+// 選択肢の表示・尋ねる文・答えの判定は、すべてこの一覧から作る
+const CONFLICT_CHOICES: readonly { resolution: ConflictResolution; label: string }[] = [
+  {
+    resolution: 'keep',
+    label: `Keep your files, and save KARURA's versions next to them (e.g. CLAUDE.md -> ${toKaruraCopyPath('CLAUDE.md')})`,
+  },
+  { resolution: 'overwrite', label: "Overwrite your files with KARURA's versions" },
+  { resolution: 'cancel', label: 'Cancel (nothing will be changed)' },
+];
+// Enter だけのときに選ぶもの。何も変えずに済むキャンセルにする
+const DEFAULT_RESOLUTION: ConflictResolution = 'cancel';
+const choiceNumber = (index: number) => String(index + 1);
+const DEFAULT_CHOICE_NUMBER = choiceNumber(
+  CONFLICT_CHOICES.findIndex(({ resolution }) => resolution === DEFAULT_RESOLUTION),
+);
+// 選択肢にない答えのときに示す番号の並び(例: 1, 2, or 3)
+const CHOICE_NUMBERS_TEXT = new Intl.ListFormat('en', { type: 'disjunction' }).format(
+  CONFLICT_CHOICES.map((_, index) => choiceNumber(index)),
+);
 
 /**
  * 内容の違う既存のファイルをどうするかを尋ねる。
@@ -151,9 +164,8 @@ async function chooseConflictResolution(conflicts: ConflictStep[]): Promise<Conf
   console.log("The following files already exist and differ from KARURA's versions:\n");
   for (const step of conflicts) console.log(`  ${step.relativePath}`);
   console.log('\nHow do you want to handle them?');
-  console.log(`  1) Keep your files, and save KARURA's versions next to them (e.g. CLAUDE.md -> ${toKaruraCopyPath('CLAUDE.md')})`);
-  console.log("  2) Overwrite your files with KARURA's versions");
-  console.log('  3) Cancel (nothing will be changed)\n');
+  for (const [index, { label }] of CONFLICT_CHOICES.entries()) console.log(`  ${choiceNumber(index)}) ${label}`);
+  console.log('');
   const prompt = readline.createInterface({
     input: process.stdin,
     output: process.stdout,
@@ -168,16 +180,16 @@ async function chooseConflictResolution(conflicts: ConflictStep[]): Promise<Conf
   };
   // readline は、端末からの入力をキー操作に分けて process.stdin に知らせる
   process.stdin.on('keypress', onKeypress);
-  prompt.setPrompt('? Select an option [1-3] (default: 3): ');
+  prompt.setPrompt(`? Select an option [1-${CONFLICT_CHOICES.length}] (default: ${DEFAULT_CHOICE_NUMBER}): `);
   prompt.prompt();
   try {
     // 届いた行を順に読む。まとめて入力された行も取りこぼさない
     for await (const line of prompt) {
       const answer = line.trim();
-      if (answer === '') return 'cancel';
-      const choice = CONFLICT_CHOICES.get(answer);
-      if (choice) return choice;
-      console.log('Please enter 1, 2, or 3.');
+      if (answer === '') return DEFAULT_RESOLUTION;
+      const choice = CONFLICT_CHOICES.find((_, index) => choiceNumber(index) === answer);
+      if (choice) return choice.resolution;
+      console.log(`Please enter ${CHOICE_NUMBERS_TEXT}.`);
       prompt.prompt();
     }
     // 入力が打ち切られた(Esc・Ctrl+C・Ctrl+D)。改行されていないため、続くメッセージを次の行から出す
