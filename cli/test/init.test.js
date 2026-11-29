@@ -14,7 +14,7 @@ import {
   shouldAnimate,
   showBanner,
 } from '../lib/banner.js';
-import { MANIFEST_FILE, PACKAGE_ROOT, VERSION, addMissing, listFilesToCopy } from '../lib/init.js';
+import { MANIFEST_FILE, PACKAGE_ROOT, VERSION, addMissing, listFilesToCopy, toKaruraCopyPath } from '../lib/init.js';
 import { canDrawSymbols, createDecorator, detectColorMode } from '../lib/terminal.js';
 
 const KARURA_BIN = path.join(PACKAGE_ROOT, 'cli', 'bin', 'karura.js');
@@ -26,9 +26,12 @@ const makeTempDir = () => fs.mkdtempSync(path.join(TEST_ROOT, `${tempDirCount++}
 const runKarura = (...args) => runKaruraWith({}, ...args);
 const runKaruraWith = (spawnOptions, ...args) =>
   spawnSync(process.execPath, [KARURA_BIN, ...args], { encoding: 'utf8', ...spawnOptions });
-// 出力を端末とみなして karura を動かす。ロゴを表示するかどうかを確かめるために使う。
-// アニメーションは止め、ロゴを 1 回で書き出させる
-const PRETEND_TERMINAL = 'Object.assign(process.stdout, { isTTY: true, columns: 120, getColorDepth: () => 24 });';
+// 入出力を端末とみなして karura を動かす。ロゴの表示や、利用者に尋ねる動きを確かめるために使う。
+// 答えは spawnOptions.input で渡す。アニメーションは止め、ロゴを 1 回で書き出させる
+const PRETEND_TERMINAL = [
+  'Object.assign(process.stdin, { isTTY: true });',
+  'Object.assign(process.stdout, { isTTY: true, columns: 120, getColorDepth: () => 24 });',
+].join('');
 const runKaruraInTerminal = (spawnOptions, ...args) =>
   spawnSync(
     process.execPath,
@@ -322,11 +325,94 @@ test('導入できないときは、ロゴを表示しない', () => {
 
   const dir = makeTempDir();
   writeFile(dir, 'CLAUDE.md', '# 既存の規約\n');
+  // 衝突して、キャンセルを選んだとき
   for (const args of [['init', dir], ['init', dir, '--dry-run']]) {
-    const conflicted = runKaruraInTerminal({}, ...args);
+    const conflicted = runKaruraInTerminal({ input: '3\n' }, ...args);
     assert.equal(conflicted.status, 1, args.join(' '));
     assert.doesNotMatch(conflicted.stdout, tagline, args.join(' '));
   }
+});
+
+test('KARURA の版を別名で置くときは、拡張子の前に .karura を入れる', () => {
+  assert.equal(toKaruraCopyPath('CLAUDE.md'), 'CLAUDE.karura.md');
+  assert.equal(toKaruraCopyPath('.claude/skills/d1-actor-list/SKILL.md'), '.claude/skills/d1-actor-list/SKILL.karura.md');
+  assert.equal(toKaruraCopyPath('scripts/check-markers.sh'), 'scripts/check-markers.karura.sh');
+  assert.equal(toKaruraCopyPath('.gitignore'), '.gitignore.karura');
+});
+
+// 内容の違う CLAUDE.md がある導入先を作る
+const makeDirWithOwnClaudeMd = () => {
+  const dir = makeTempDir();
+  writeFile(dir, 'CLAUDE.md', '# 既存の規約\n');
+  return dir;
+};
+const readManifest = (dir) => JSON.parse(readFile(dir, MANIFEST_FILE).toString('utf8'));
+
+test('内容の違う既存のファイルがあると、どうするかを尋ねる', () => {
+  const result = runKaruraInTerminal({ input: '3\n' }, 'init', makeDirWithOwnClaudeMd());
+  assert.match(result.stdout, /already exist and differ from KARURA's versions:\n\n {2}CLAUDE\.md\n/);
+  assert.match(result.stdout, /1\) Keep your files.*CLAUDE\.karura\.md/);
+  assert.match(result.stdout, /2\) Overwrite your files/);
+  assert.match(result.stdout, /3\) Cancel/);
+});
+
+test('既存のファイルを残すと選ぶと、KARURA の版を別名で置き、まとめる手順を示す', () => {
+  const dir = makeDirWithOwnClaudeMd();
+  const result = runKaruraInTerminal({ input: '1\n' }, 'init', dir);
+  assert.equal(result.status, 0, result.stderr);
+  assert.equal(readFile(dir, 'CLAUDE.md').toString('utf8'), '# 既存の規約\n');
+  assert.ok(readFile(dir, 'CLAUDE.karura.md').equals(readFile(PACKAGE_ROOT, 'CLAUDE.md')));
+  assert.ok(fs.existsSync(path.join(dir, '.claude/settings.json')), 'ほかのファイルは導入する');
+  assert.match(result.stdout, /Merge KARURA's versions into your files/);
+  assert.match(result.stdout, /^ {7}CLAUDE\.karura\.md {2}-> {2}CLAUDE\.md$/m);
+  // 導入記録には、KARURA が書いたファイルだけを残す
+  const manifest = readManifest(dir);
+  assert.ok(Object.hasOwn(manifest.files, 'CLAUDE.karura.md'));
+  assert.ok(!Object.hasOwn(manifest.files, 'CLAUDE.md'));
+
+  // まとめる前に再実行しても、同じことを尋ね、まとめる手順を示し続ける
+  const rerun = runKaruraInTerminal({ input: '1\n' }, 'init', dir);
+  assert.equal(rerun.status, 0, rerun.stderr);
+  assert.match(rerun.stdout, /KARURA is already installed/);
+  assert.match(rerun.stdout, /^ {7}CLAUDE\.karura\.md {2}-> {2}CLAUDE\.md$/m);
+});
+
+test('上書きすると選ぶと、既存のファイルを KARURA の版で上書きする', () => {
+  const dir = makeDirWithOwnClaudeMd();
+  const result = runKaruraInTerminal({ input: '2\n' }, 'init', dir);
+  assert.equal(result.status, 0, result.stderr);
+  assert.ok(readFile(dir, 'CLAUDE.md').equals(readFile(PACKAGE_ROOT, 'CLAUDE.md')));
+  assert.ok(!fs.existsSync(path.join(dir, 'CLAUDE.karura.md')));
+  assert.match(result.stdout, /overwritten +CLAUDE\.md/);
+});
+
+test('キャンセルすると、何も書き込まずに終了コード 1 で止まる', () => {
+  // 3 を選ぶ・Enter だけ・入力の終わり(Ctrl+D)は、いずれもキャンセル
+  for (const input of ['3\n', '\n', '']) {
+    const dir = makeDirWithOwnClaudeMd();
+    const result = runKaruraInTerminal({ input }, 'init', dir);
+    assert.equal(result.status, 1, JSON.stringify(input));
+    assert.match(result.stdout, /Canceled\. Nothing was changed\./, JSON.stringify(input));
+    assert.deepEqual(fs.readdirSync(dir), ['CLAUDE.md'], JSON.stringify(input));
+  }
+});
+
+test('選択肢にない答えなら、尋ね直す', () => {
+  const dir = makeDirWithOwnClaudeMd();
+  const result = runKaruraInTerminal({ input: 'x\n1\n' }, 'init', dir);
+  assert.equal(result.status, 0, result.stderr);
+  assert.match(result.stdout, /Please enter 1, 2, or 3\./);
+  assert.ok(fs.existsSync(path.join(dir, 'CLAUDE.karura.md')));
+});
+
+test('上書きしても解消できない衝突があるときは、尋ねずに止める', () => {
+  const dir = makeDirWithOwnClaudeMd();
+  writeFile(dir, '.claude/settings.json', '{ 壊れた JSON');
+  const result = runKaruraInTerminal({ input: '1\n' }, 'init', dir);
+  assert.equal(result.status, 1);
+  assert.doesNotMatch(result.stdout, /How do you want to handle them\?/);
+  assert.match(result.stderr, /settings\.json \(not valid JSON\)/);
+  assert.deepEqual(fs.readdirSync(dir).sort(), ['.claude', 'CLAUDE.md']);
 });
 
 test('記号は、崩さずに表示できる端末でだけ使う', () => {

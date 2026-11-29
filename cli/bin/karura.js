@@ -1,9 +1,10 @@
 #!/usr/bin/env node
 import path from 'node:path';
+import readline from 'node:readline';
 import { parseArgs } from 'node:util';
 import { showBanner } from '../lib/banner.js';
 import { createDecorator } from '../lib/terminal.js';
-import { MANIFEST_FILE, VERSION, applyPlan, isHomeDirectory, planInit } from '../lib/init.js';
+import { MANIFEST_FILE, VERSION, applyPlan, isHomeDirectory, planInit, toKaruraCopyPath } from '../lib/init.js';
 
 const EXIT_CODE = { SUCCESS: 0, FAILURE: 1, USAGE_ERROR: 2 };
 
@@ -50,7 +51,8 @@ function printConflicts(conflicts) {
   console.error('Nothing was changed because the following files cannot be written:');
   for (const step of conflicts) console.error(formatStep(null, step));
   if (conflicts.every((step) => step.forceable)) {
-    console.error('\nTo overwrite them, run again with --force.');
+    console.error("\nTo choose whether to keep them and save KARURA's versions next to them, run this command in a terminal.");
+    console.error('To overwrite them, run again with --force.');
   } else {
     console.error('\nSome of them cannot be written even with --force. Fix or remove them, then run again.');
   }
@@ -67,31 +69,92 @@ function toCdCommand(targetDir) {
   return `cd ${/\s/.test(cdPath) ? `"${cdPath}"` : cdPath}`;
 }
 
-function printNextSteps(targetDir) {
+// 2 つのパスの対応を、左側の幅をそろえて「左  ->  右」の形にする
+function formatPathPairs(pairs) {
+  const width = Math.max(...pairs.map(([left]) => left.length));
+  return pairs.map(([left, right]) => `${left.padEnd(width)}  ->  ${right}`);
+}
+
+/** @param {import('../lib/init.js').Step[]} karuraCopies 既存のファイルを残し、KARURA の版を別名で置いたもの */
+function printNextSteps(targetDir, karuraCopies) {
   const cdCommand = toCdCommand(targetDir);
-  const startCommands = cdCommand ? [cdCommand, 'claude'] : ['claude'];
+  const nextSteps = [];
+  if (karuraCopies.length > 0) {
+    nextSteps.push({
+      title: "Merge KARURA's versions into your files, then delete KARURA's versions:",
+      lines: formatPathPairs(karuraCopies.map((step) => [step.relativePath, step.keptPath])),
+    });
+  }
+  nextSteps.push({
+    title: 'Start Claude Code in your project:',
+    lines: (cdCommand ? [cdCommand, 'claude'] : ['claude']).map(decorate.command),
+  });
+  nextSteps.push({
+    title: 'In Claude Code, create your first artifact, the business requirements document:',
+    lines: [decorate.command(FIRST_SKILL)],
+  });
   console.log(`\n${decorate.emoji('🚀')}${decorate.bold('Next steps')}`);
-  console.log('  1. Start Claude Code in your project:');
-  for (const command of startCommands) console.log(`       ${decorate.command(command)}`);
-  console.log('  2. In Claude Code, create your first artifact, the business requirements document:');
-  console.log(`       ${decorate.command(FIRST_SKILL)}`);
+  for (const [index, { title, lines }] of nextSteps.entries()) {
+    console.log(`  ${index + 1}. ${title}`);
+    for (const line of lines) console.log(`       ${line}`);
+  }
 }
 
 function printSummary(steps, targetDir) {
+  const karuraCopies = steps.filter((step) => step.keptPath);
   // 導入済みのフォルダで再実行し、書き込むものがなかったときは、導入したように見せない
   if (steps.every((step) => step.action === 'skip')) {
     console.log(`${decorate.emoji('✅')}${decorate.bold('KARURA is already installed')}`);
     console.log(`   Nothing to change in ${targetDir}`);
-    printNextSteps(targetDir);
+    printNextSteps(targetDir, karuraCopies);
     return;
   }
   console.log(`${decorate.emoji('🎉')}${decorate.bold(decorate.accent('KARURA is ready!'))}`);
   console.log(`   Installed into ${targetDir}`);
   for (const step of steps) {
     const label = CHANGED_EXISTING_LABELS[step.action];
-    if (label && step.relativePath !== MANIFEST_FILE) console.log(formatStep(label, step));
+    // 別名で置いた KARURA の版は、次の手順で示す
+    if (label && step.relativePath !== MANIFEST_FILE && !step.keptPath) console.log(formatStep(label, step));
   }
-  printNextSteps(targetDir);
+  printNextSteps(targetDir, karuraCopies);
+}
+
+// 既存のファイルと内容が違うときの選択肢。番号は表示の順
+const CONFLICT_CHOICES = { 1: 'keep', 2: 'overwrite', 3: 'cancel' };
+
+/**
+ * 内容の違う既存のファイルをどうするかを尋ねる。
+ * Enter だけ・Ctrl+C・入力の終わり(Ctrl+D)は、何も変えずに済むキャンセルとみなす。
+ * @param {import('../lib/init.js').Step[]} conflicts
+ * @returns {Promise<'keep' | 'overwrite' | 'cancel'>}
+ */
+async function chooseConflictResolution(conflicts) {
+  console.log("The following files already exist and differ from KARURA's versions:\n");
+  for (const step of conflicts) console.log(`  ${step.relativePath}`);
+  console.log('\nHow do you want to handle them?');
+  console.log(`  1) Keep your files, and save KARURA's versions next to them (e.g. CLAUDE.md -> ${toKaruraCopyPath('CLAUDE.md')})`);
+  console.log("  2) Overwrite your files with KARURA's versions");
+  console.log('  3) Cancel (nothing will be changed)\n');
+  const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
+  // Ctrl+C を押されたら、入力を打ち切る
+  prompt.on('SIGINT', () => prompt.close());
+  prompt.setPrompt('? Select an option [1-3] (default: 3): ');
+  prompt.prompt();
+  try {
+    // 届いた行を順に読む。まとめて入力された行も取りこぼさない
+    for await (const line of prompt) {
+      const answer = line.trim();
+      if (answer === '') return 'cancel';
+      if (Object.hasOwn(CONFLICT_CHOICES, answer)) return CONFLICT_CHOICES[answer];
+      console.log('Please enter 1, 2, or 3.');
+      prompt.prompt();
+    }
+    // 入力が打ち切られた(Ctrl+C・Ctrl+D)。改行されていないため、続くメッセージを次の行から出す
+    console.log('');
+    return 'cancel';
+  } finally {
+    prompt.close();
+  }
 }
 
 async function runInit(dir, { force, dryRun }) {
@@ -101,8 +164,21 @@ async function runInit(dir, { force, dryRun }) {
     console.error('Run it in your project directory, or pass one: karura init <project-dir>');
     return EXIT_CODE.FAILURE;
   }
-  const steps = planInit(targetDir, { force });
-  const conflicts = steps.filter((step) => step.action === 'conflict');
+  let steps = planInit(targetDir, { force });
+  let conflicts = steps.filter((step) => step.action === 'conflict');
+  // 衝突が内容の違う既存のファイルだけなら、上書きするか・KARURA の版を別名で置くか・やめるかを尋ねる。
+  // 尋ねられないとき(入出力が端末でない)は、衝突として止める
+  const canAsk = process.stdin.isTTY && process.stdout.isTTY;
+  if (!dryRun && canAsk && conflicts.length > 0 && conflicts.every((step) => step.forceable)) {
+    const resolution = await chooseConflictResolution(conflicts);
+    if (resolution === 'cancel') {
+      console.log('Canceled. Nothing was changed.');
+      return EXIT_CODE.FAILURE;
+    }
+    console.log('');
+    steps = planInit(targetDir, resolution === 'overwrite' ? { force: true } : { keepExisting: true });
+    conflicts = steps.filter((step) => step.action === 'conflict');
+  }
   const hasConflicts = conflicts.length > 0;
 
   // ロゴは導入できるときだけ表示する。導入できない場所で演出を見せると、成功したように見えてしまう
