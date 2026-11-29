@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { spawnSync } from 'node:child_process';
+import { spawn, spawnSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -32,12 +32,13 @@ const PRETEND_TERMINAL = [
   'Object.assign(process.stdin, { isTTY: true });',
   'Object.assign(process.stdout, { isTTY: true, columns: 120, getColorDepth: () => 24 });',
 ].join('');
+const inTerminalArgs = (args) => ['--import', `data:text/javascript,${encodeURIComponent(PRETEND_TERMINAL)}`, KARURA_BIN, ...args];
 const runKaruraInTerminal = (spawnOptions, ...args) =>
-  spawnSync(
-    process.execPath,
-    ['--import', `data:text/javascript,${encodeURIComponent(PRETEND_TERMINAL)}`, KARURA_BIN, ...args],
-    { encoding: 'utf8', ...spawnOptions, env: { ...(spawnOptions.env ?? process.env), KARURA_NO_ANIMATION: '1' } },
-  );
+  spawnSync(process.execPath, inTerminalArgs(args), {
+    encoding: 'utf8',
+    ...spawnOptions,
+    env: { ...(spawnOptions.env ?? process.env), KARURA_NO_ANIMATION: '1' },
+  });
 const readFile = (dir, relativePath) => fs.readFileSync(path.join(dir, relativePath));
 const writeFile = (dir, relativePath, content) => {
   fs.mkdirSync(path.dirname(path.join(dir, relativePath)), { recursive: true });
@@ -311,8 +312,26 @@ test('ホームフォルダには導入しない', () => {
   assert.deepEqual(fs.readdirSync(homeDir), []);
 });
 
+const TAGLINE = /Enterprise AI-Driven Development Framework/;
+
+test('導入済みのフォルダで再実行したときは、ロゴを表示しない', () => {
+  const dir = makeTempDir();
+  const first = runKaruraInTerminal({}, 'init', dir);
+  assert.equal(first.status, 0, first.stderr);
+  assert.match(first.stdout, TAGLINE);
+
+  const rerun = runKaruraInTerminal({}, 'init', dir);
+  assert.equal(rerun.status, 0, rerun.stderr);
+  assert.doesNotMatch(rerun.stdout, TAGLINE);
+  // 導入後に編集したファイルの扱いを選んで導入しても、ロゴは表示しない
+  writeFile(dir, 'CLAUDE.md', '# 編集した規約\n');
+  const afterEdit = runKaruraInTerminal({ input: '1\n' }, 'init', dir);
+  assert.equal(afterEdit.status, 0, afterEdit.stderr);
+  assert.doesNotMatch(afterEdit.stdout, TAGLINE);
+});
+
 test('導入できないときは、ロゴを表示しない', () => {
-  const tagline = /Enterprise AI-Driven Development Framework/;
+  const tagline = TAGLINE;
   // 導入できるときは、ロゴを表示する
   const installed = runKaruraInTerminal({}, 'init', makeTempDir());
   assert.equal(installed.status, 0, installed.stderr);
@@ -360,6 +379,8 @@ test('既存のファイルを残すと選ぶと、KARURA の版を別名で置�
   const dir = makeDirWithOwnClaudeMd();
   const result = runKaruraInTerminal({ input: '1\n' }, 'init', dir);
   assert.equal(result.status, 0, result.stderr);
+  // 初めて導入するので、ロゴを表示する
+  assert.match(result.stdout, TAGLINE);
   assert.equal(readFile(dir, 'CLAUDE.md').toString('utf8'), '# 既存の規約\n');
   assert.ok(readFile(dir, 'CLAUDE.karura.md').equals(readFile(PACKAGE_ROOT, 'CLAUDE.md')));
   assert.ok(fs.existsSync(path.join(dir, '.claude/settings.json')), 'ほかのファイルは導入する');
@@ -395,6 +416,26 @@ test('キャンセルすると、何も書き込まずに終了コード 1 で�
     assert.match(result.stdout, /Canceled\. Nothing was changed\./, JSON.stringify(input));
     assert.deepEqual(fs.readdirSync(dir), ['CLAUDE.md'], JSON.stringify(input));
   }
+});
+
+test('Esc を押すと、キャンセルする', async () => {
+  const dir = makeDirWithOwnClaudeMd();
+  const child = spawn(process.execPath, inTerminalArgs(['init', dir]), {
+    env: { ...process.env, KARURA_NO_ANIMATION: '1' },
+  });
+  let stdout = '';
+  child.stdout.setEncoding('utf8').on('data', (chunk) => {
+    const isFirstPrompt = !stdout.includes('Select an option') && chunk.includes('Select an option');
+    stdout += chunk;
+    // 尋ねられたら Esc だけを送る。入力は閉じないので、Esc で抜けなければ止まったままになる
+    if (isFirstPrompt) child.stdin.write('\x1b');
+  });
+  const timer = setTimeout(() => child.kill(), 5000);
+  const status = await new Promise((resolve) => child.on('close', resolve));
+  clearTimeout(timer);
+  assert.equal(status, 1, stdout);
+  assert.match(stdout, /Canceled\. Nothing was changed\./);
+  assert.deepEqual(fs.readdirSync(dir), ['CLAUDE.md']);
 });
 
 test('選択肢にない答えなら、尋ね直す', () => {

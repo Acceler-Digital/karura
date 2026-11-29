@@ -48,6 +48,11 @@ function toDisplayPath(targetDir, absolutePath) {
   return toPosixPath(relativePath);
 }
 
+/** 導入先に、karura init で一度でも導入したことがあるか。導入すると、必ず導入記録を書く */
+export function isInstalled(targetDir) {
+  return fs.existsSync(path.join(targetDir, MANIFEST_FILE));
+}
+
 // ホームフォルダに導入すると、~/.claude/ と ~/CLAUDE.md がすべてのプロジェクトに効いてしまう
 export function isHomeDirectory(dir) {
   const homeDir = os.homedir();

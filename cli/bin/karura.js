@@ -4,7 +4,15 @@ import readline from 'node:readline';
 import { parseArgs } from 'node:util';
 import { showBanner } from '../lib/banner.js';
 import { createDecorator } from '../lib/terminal.js';
-import { MANIFEST_FILE, VERSION, applyPlan, isHomeDirectory, planInit, toKaruraCopyPath } from '../lib/init.js';
+import {
+  MANIFEST_FILE,
+  VERSION,
+  applyPlan,
+  isHomeDirectory,
+  isInstalled,
+  planInit,
+  toKaruraCopyPath,
+} from '../lib/init.js';
 
 const EXIT_CODE = { SUCCESS: 0, FAILURE: 1, USAGE_ERROR: 2 };
 
@@ -124,7 +132,7 @@ const CONFLICT_CHOICES = { 1: 'keep', 2: 'overwrite', 3: 'cancel' };
 
 /**
  * 内容の違う既存のファイルをどうするかを尋ねる。
- * Enter だけ・Ctrl+C・入力の終わり(Ctrl+D)は、何も変えずに済むキャンセルとみなす。
+ * Enter だけ・Esc・Ctrl+C・入力の終わり(Ctrl+D)は、何も変えずに済むキャンセルとみなす。
  * @param {import('../lib/init.js').Step[]} conflicts
  * @returns {Promise<'keep' | 'overwrite' | 'cancel'>}
  */
@@ -135,9 +143,20 @@ async function chooseConflictResolution(conflicts) {
   console.log(`  1) Keep your files, and save KARURA's versions next to them (e.g. CLAUDE.md -> ${toKaruraCopyPath('CLAUDE.md')})`);
   console.log("  2) Overwrite your files with KARURA's versions");
   console.log('  3) Cancel (nothing will be changed)\n');
-  const prompt = readline.createInterface({ input: process.stdin, output: process.stdout });
-  // Ctrl+C を押されたら、入力を打ち切る
+  const prompt = readline.createInterface({
+    input: process.stdin,
+    output: process.stdout,
+    // Esc は矢印キーなどの入力の始まりと同じ文字のため、続きが来ないと分かるまで待ってから Esc とみなす。
+    // 既定の 0.5 秒では押してから抜けるまでの間が目立つため、短くする
+    escapeCodeTimeout: 100,
+  });
+  // Ctrl+C や Esc を押されたら、入力を打ち切る
   prompt.on('SIGINT', () => prompt.close());
+  const onKeypress = (_text, key) => {
+    if (key?.name === 'escape') prompt.close();
+  };
+  // readline は、端末からの入力をキー操作に分けて process.stdin に知らせる
+  process.stdin.on('keypress', onKeypress);
   prompt.setPrompt('? Select an option [1-3] (default: 3): ');
   prompt.prompt();
   try {
@@ -149,10 +168,11 @@ async function chooseConflictResolution(conflicts) {
       console.log('Please enter 1, 2, or 3.');
       prompt.prompt();
     }
-    // 入力が打ち切られた(Ctrl+C・Ctrl+D)。改行されていないため、続くメッセージを次の行から出す
+    // 入力が打ち切られた(Esc・Ctrl+C・Ctrl+D)。改行されていないため、続くメッセージを次の行から出す
     console.log('');
     return 'cancel';
   } finally {
+    process.stdin.off('keypress', onKeypress);
     prompt.close();
   }
 }
@@ -164,6 +184,8 @@ async function runInit(dir, { force, dryRun }) {
     console.error('Run it in your project directory, or pass one: karura init <project-dir>');
     return EXIT_CODE.FAILURE;
   }
+  // 書き込む前に調べる。書き込むと導入記録ができるため
+  const installedBefore = isInstalled(targetDir);
   let steps = planInit(targetDir, { force });
   let conflicts = steps.filter((step) => step.action === 'conflict');
   // 衝突が内容の違う既存のファイルだけなら、上書きするか・KARURA の版を別名で置くか・やめるかを尋ねる。
@@ -181,8 +203,10 @@ async function runInit(dir, { force, dryRun }) {
   }
   const hasConflicts = conflicts.length > 0;
 
-  // ロゴは導入できるときだけ表示する。導入できない場所で演出を見せると、成功したように見えてしまう
-  if (!hasConflicts) await showBanner(VERSION);
+  // ロゴは、初めて導入するときだけ表示する。
+  // - 導入できないとき: 演出のあとにエラーが出ると、成功したように見えてしまう
+  // - 導入済みのフォルダで再実行したとき: 毎回の演出は煩わしい
+  if (!hasConflicts && !installedBefore) await showBanner(VERSION);
   if (dryRun) {
     printPlan(steps, targetDir);
     // 本番で衝突するなら、dry-run でも失敗として返す
