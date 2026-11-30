@@ -1,6 +1,8 @@
 ---
 name: d9-test-specification
 description: D9 テスト仕様書の新規作成・更新を行う。テスト観点一覧の作成後、観点をテストケースへ展開する段階で呼び出す。
+artifacts-ja:
+  - STシナリオテスト仕様書
 ---
 
 # D9: テスト仕様書

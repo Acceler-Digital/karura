@@ -1,6 +1,8 @@
 ---
 name: d2-screen-flow-diagram
 description: 画面遷移図の新規作成・更新を支援する。画面一覧のSCR-* を利用者ごとのMermaid図でつなぎ、画面間の遷移を表すD2成果物。画面一覧の策定後に呼び出す。
+artifacts-ja:
+  - 画面遷移図
 ---
 
 # D2: 画面遷移図

@@ -1,6 +1,8 @@
 ---
 name: d3-er-diagram
 description: ER図の新規作成・更新を支援する。C4モデル レベル2シーケンスのデータストアへの読み書きから、テーブル・カラム・関連をMermaidで表すD3成果物。C4モデル レベル2シーケンスの作成後に呼び出す。
+artifacts-ja:
+  - ER図
 ---
 
 # D3: ER図
