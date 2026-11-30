@@ -15,6 +15,9 @@ Thumbs.db
 # AI Context (local only)
 .ai-context/
 
+# Pythonのキャッシュ
+*.pyc
+
 # Claude Code の個人用設定(.claude/ 配下のそれ以外はすべて共有する)
 .claude/settings.local.json
 
