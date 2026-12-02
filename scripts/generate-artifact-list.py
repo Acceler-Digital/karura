@@ -7,8 +7,8 @@
 
 列と情報源:
     フェーズ / 成果物名 / 上流成果物 … 成果物フロー図(docs/D0.project-management/artifact-flow.drawio.svg)
-    スキル名                          … 下の SKILL_BY_FLOW_NAME(図の名前とスキルの対応表)
-    出力パス / 単位                    … 各スキルの SKILL.md「output(アウトプット)する成果物」の表
+    スキル名                          … 各スキルの SKILL.md フロントマターの artifacts-ja(図の成果物名と同じ名前を書く)
+    出力パス                          … 各スキルの SKILL.md「output(アウトプット)する成果物」の表
     成果物略号                        … CLAUDE.md §8 の成果物略号の表
 
 フロー図の読み取りルール(図の描き方に依存する):
@@ -22,6 +22,7 @@
     - 名前の先頭/末尾にある長い括弧書き(8 文字以上)は注記とみなして名前から外す
 
 図にないがスキルはある成果物は、同じフェーズの末尾に行を足す(上流は空欄)。
+その行の成果物名は artifacts-ja の先頭、無ければテンプレートの見出しとする。
 略号はスキルと対応づいた行にだけ付ける(グループの箱に誤って付かないようにするため)。
 出力は UTF-8(BOM 付き。Excel でそのまま開けるようにするため)。標準ライブラリのみを使う。
 """
@@ -45,41 +46,12 @@ SKILLS_DIR = REPO_ROOT / ".claude/skills"
 CLAUDE_MD = REPO_ROOT / "CLAUDE.md"
 DEFAULT_OUTPUT = REPO_ROOT / "docs/D0.project-management/artifact-list.csv"
 
-HEADER = ["フェーズ", "成果物名", "成果物略号", "出力パス", "スキル名", "上流成果物", "単位"]
+HEADER = ["フェーズ", "成果物名", "成果物略号", "出力パス", "スキル名", "上流成果物"]
 LIST_SEPARATOR = ", "
 NOTE_MIN_LENGTH = 8
 
-# フロー図の成果物名 → スキル名。図とスキルで名前が揃っていないため、対応はここで持つ
-SKILL_BY_FLOW_NAME = {
-    "ビジネス要件定義書(BRD)": "d1-business-requirement-document",
-    "アクター一覧": "d1-actor-list",
-    "ドメイン定義書": "d1-domain-definition-document",
-    "プロダクト要求仕様書(PRD)": "d1-product-requirement-document",
-    "ドメイン要求仕様書群": "d1-domain-requirement-document",
-    "ドメイン共通要求仕様書": "d1-domain-common-requirement-document",
-    "ユーザーストーリー一覧": "d1-user-story-list",
-    "ユースケース一覧": "d1-use-case-list",
-    "画面コンセプト": "d1-screen-concepts",
-    "機能一覧": "d2-function-list",
-    "外部システム一覧": "d2-external-system-list",
-    "概念データモデル": "d2-conceptual-data-model",
-    "C4モデルレベル1": "d2-c4-level1-system-context",
-    "C4モデルレベル1シーケンス": "d2-c4-level1-sequences",
-    "非機能要件定義書": "d2-non-functional-requirements",
-    "画面一覧": "d2-screen-list",
-    "画面遷移図": "d2-screen-flow-diagram",
-    "C4モデルレベル2": "d3-c4-level2-container",
-}
-
 # 図の中で「1 ドメイン 1 冊」を示すための例示用の箱。成果物としては数えない
 EXAMPLE_NAMES = re.compile(r"^ドメイン[A-Z]仕様書$")
-
-# 出力パスのファイル名部分にあるプレースホルダ → 単位
-UNIT_BY_PLACEHOLDER = [
-    ("domain", "ドメインごと"),
-    ("UC", "ユースケースごと"),
-    ("ACT", "アクターごと"),
-]
 
 
 # ---------------------------------------------------------------- フロー図
@@ -220,6 +192,7 @@ class Skill:
     title: str
     output_paths: list[str]
     titles: list[str]
+    artifacts_ja: list[str]
 
 
 def section(md: str, heading: re.Pattern) -> str:
@@ -231,6 +204,23 @@ def section(md: str, heading: re.Pattern) -> str:
         if inside:
             out.append(line)
     return "\n".join(out)
+
+
+def frontmatter_list(md: str, key: str) -> list[str]:
+    """フロントマターから、ブロック形式(「  - 値」の行が続く)のリストを読む。標準ライブラリだけで読むため YAML の一部だけを扱う。"""
+    m = re.match(r"---[ \t]*\n(.*?)\n---[ \t]*$", md, flags=re.S | re.M)
+    if not m:
+        return []
+    values: list[str] = []
+    inside = False
+    for line in m.group(1).splitlines():
+        if re.match(rf"^{re.escape(key)}:\s*$", line):
+            inside = True
+        elif inside and (item := re.match(r"^\s+-\s+(.+?)\s*$", line)):
+            values.append(item.group(1).strip("'\""))
+        elif inside:
+            break
+    return values
 
 
 def read_skills(skills_dir: Path) -> dict[str, Skill]:
@@ -253,7 +243,9 @@ def read_skills(skills_dir: Path) -> dict[str, Skill]:
                 t = re.sub(r"[((]\s*[))]", "", t).strip(" :::")
                 if t:
                     titles.append(t)
-        skills[name] = Skill(name, int(m.group(1)), titles[0] if titles else name, paths, titles)
+        artifacts_ja = frontmatter_list(text, "artifacts-ja")
+        title = artifacts_ja[0] if artifacts_ja else titles[0] if titles else name
+        skills[name] = Skill(name, int(m.group(1)), title, paths, titles, artifacts_ja)
     return skills
 
 
@@ -262,16 +254,6 @@ def output_path_cell(paths: list[str]) -> str:
         return paths[0]
     parents = {str(Path(p).parent).replace("\\", "/") for p in paths}
     return f"{parents.pop()}/" if len(parents) == 1 else LIST_SEPARATOR.join(paths)
-
-
-def unit_cell(paths: list[str]) -> str:
-    if len(paths) > 1:
-        return "1式"
-    filename = Path(paths[0]).name
-    for key, unit in UNIT_BY_PLACEHOLDER:
-        if re.search(rf"<[^>]*{key}[^>]*>", filename, flags=re.I):
-            return unit
-    return "複数" if "<" in filename else "1つ"
 
 
 # ---------------------------------------------------------------- 略号(CLAUDE.md §8)
@@ -312,15 +294,26 @@ def main() -> None:
     abbreviations = read_abbreviations(CLAUDE_MD)
 
     warnings = []
+    # フロー図の成果物名 → スキル。各スキルの artifacts-ja から作る
+    skill_by_flow_name: dict[str, Skill] = {}
+    for s in skills.values():
+        for name in s.artifacts_ja:
+            if name in skill_by_flow_name:
+                warnings.append(
+                    f"artifacts-ja の成果物名が重複しています: {name}({skill_by_flow_name[name].name}, {s.name})"
+                )
+                continue
+            skill_by_flow_name[name] = s
     flow_names = {b.name for b in artifacts}  # グループを除く前の名前で照合する
-    for flow_name, skill_name in SKILL_BY_FLOW_NAME.items():
-        if flow_name not in flow_names:
-            warnings.append(f"対応表の成果物名がフロー図にありません: {flow_name}")
-        if skill_name not in skills:
-            warnings.append(f"対応表のスキルが見つかりません: {skill_name}")
+    for name, s in skill_by_flow_name.items():
+        if name not in flow_names:
+            warnings.append(f"artifacts-ja の成果物名がフロー図にありません: {name}({s.name})")
+    for s in skills.values():
+        if not s.artifacts_ja:
+            warnings.append(f"artifacts-ja がありません: {s.name}")
 
     # グループの箱(スキルと対応づかないもの)は行に出さず、上流では中の成果物に展開する
-    groups = {g for b in artifacts for g in b.groups if g.name not in SKILL_BY_FLOW_NAME}
+    groups = {g for b in artifacts for g in b.groups if g.name not in skill_by_flow_name}
     leaves = [b for b in artifacts if b not in groups]
 
     def upstream_names(b: Box) -> list[str]:
@@ -334,7 +327,7 @@ def main() -> None:
 
     rows = []
     for b in leaves:
-        skill = skills.get(SKILL_BY_FLOW_NAME.get(b.name, ""))
+        skill = skill_by_flow_name.get(b.name)
         rows.append([
             f"D{b.phase_num}",
             b.name,
@@ -342,20 +335,18 @@ def main() -> None:
             output_path_cell(skill.output_paths) if skill else "",
             skill.name if skill else "",
             LIST_SEPARATOR.join(upstream_names(b)),
-            unit_cell(skill.output_paths) if skill else "",
         ])
 
-    mapped = set(SKILL_BY_FLOW_NAME.values())
+    mapped = {skill_by_flow_name[b.name].name for b in leaves if b.name in skill_by_flow_name}
     skill_only = [s for s in skills.values() if s.name not in mapped]
     for s in sorted(skill_only, key=lambda s: (s.phase_num, s.name)):
         rows.append([
             f"D{s.phase_num}",
             s.title,
-            abbreviation_for(s.titles, abbreviations),
+            abbreviation_for([*s.artifacts_ja, *s.titles], abbreviations),
             output_path_cell(s.output_paths),
             s.name,
             "",
-            unit_cell(s.output_paths),
         ])
 
     rows.sort(key=lambda r: int(r[0][1:]))  # 安定ソート。図にないスキルの行は同じフェーズの末尾に入る
