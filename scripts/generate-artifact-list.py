@@ -9,7 +9,7 @@
     フェーズ / 成果物名 / 上流成果物 … 成果物フロー図(docs/D0.project-management/artifact-flow.drawio.svg)
     スキル名                          … 各スキルの SKILL.md フロントマターの artifacts-ja(図の成果物名と同じ名前を書く)
     出力パス                          … 各スキルの SKILL.md「output(アウトプット)する成果物」の表
-    成果物略号                        … CLAUDE.md §8 の成果物略号の表
+    成果物略号                        … CLAUDE.md §7 の成果物略号の表
 
 フロー図の読み取りルール(図の描き方に依存する):
     - フェーズ枠: ラベルが「D<数字>」で始まる箱。箱の中心が入っている枠を、その箱のフェーズとする
@@ -29,6 +29,7 @@
 
 from __future__ import annotations
 
+import argparse
 import base64
 import csv
 import html
@@ -50,6 +51,7 @@ HEADER = ["フェーズ", "成果物名", "成果物略号", "出力パス", "�
 LIST_SEPARATOR = ", "
 NOTE_MIN_LENGTH = 8
 
+PHASE_LABEL = re.compile(r"^D(\d+)")
 # 図の中で「1 ドメイン 1 冊」を示すための例示用の箱。成果物としては数えない
 EXAMPLE_NAMES = re.compile(r"^ドメイン[A-Z]仕様書$")
 
@@ -79,17 +81,29 @@ class Box:
     def area(self) -> float:
         return self.w * self.h
 
+    @property
+    def is_note(self) -> bool:
+        return "fillColor=none" in self.style and "strokeColor=none" in self.style
+
     def contains(self, point: tuple[float, float]) -> bool:
         px, py = point
         return self.x <= px <= self.x + self.w and self.y <= py <= self.y + self.h
 
     def upstream(self) -> list[Box]:
+        """自身と、自身を囲むグループに繋がる上流の箱(重複・自身・自身のグループを除く)。"""
         result: list[Box] = []
         for b in [self, *self.groups]:
             for u in b.own_upstream:
                 if u not in result and u is not self and u not in self.groups:
                     result.append(u)
         return result
+
+
+@dataclass
+class Flow:
+    artifacts: list[Box]
+    edge_count: int
+    unresolved_edges: list[str]
 
 
 def label_text(raw: str) -> str:
@@ -127,7 +141,8 @@ def load_flow_model(svg_path: Path) -> ET.Element:
     return ET.fromstring(urllib.parse.unquote(data))
 
 
-def read_flow(svg_path: Path) -> tuple[list[Box], dict]:
+def read_cells(svg_path: Path) -> list[dict]:
+    """mxCell(UserObject/object で包まれたものを含む)を、属性と geo(x, y, 幅, 高さ)の辞書にする。"""
     cells = []
     for el in load_flow_model(svg_path).find("root"):
         if el.tag == "mxCell":
@@ -141,45 +156,51 @@ def read_flow(svg_path: Path) -> tuple[list[Box], dict]:
         g = geo.attrib if geo is not None else {}
         attrs["geo"] = tuple(float(g.get(k, 0)) for k in ("x", "y", "width", "height"))
         cells.append(attrs)
+    return cells
 
-    boxes = [
-        Box(c["id"], label_text(c.get("value", "")), c.get("style", ""), *c["geo"])
-        for c in cells
-        if c.get("vertex") == "1" and label_text(c.get("value", "")) and "edgeLabel" not in c.get("style", "")
-    ]
+
+def read_flow(svg_path: Path) -> Flow:
+    cells = read_cells(svg_path)
+    boxes = []
+    for c in cells:
+        text = label_text(c.get("value", ""))
+        if c.get("vertex") == "1" and text and "edgeLabel" not in c.get("style", ""):
+            boxes.append(Box(c["id"], text, c.get("style", ""), *c["geo"]))
     edges = [c for c in cells if c.get("edge") == "1"]
 
-    frames = [b for b in boxes if re.match(r"^D\d+", b.text)]
+    frames = [b for b in boxes if PHASE_LABEL.match(b.text)]
     if not frames:
         raise SystemExit("フェーズ枠(「D<数字>」で始まる箱)が見つかりません")
 
-    def frame_of(b: Box) -> Box | None:
+    artifacts = []
+    for b in boxes:
+        if b in frames or b.is_note:
+            continue
         hits = [f for f in frames if f.contains(b.center)]
-        return min(hits, key=lambda f: f.area) if hits else None
-
-    def is_note(b: Box) -> bool:
-        return "fillColor=none" in b.style and "strokeColor=none" in b.style
-
-    artifacts = [b for b in boxes if b not in frames and not is_note(b) and frame_of(b)]
-    for b in artifacts:
-        b.phase_num = int(re.match(r"^D(\d+)", frame_of(b).text).group(1))
+        if not hits:
+            continue  # フェーズ見出し等、枠の外にある箱
+        frame = min(hits, key=lambda f: f.area)
+        b.phase_num = int(PHASE_LABEL.match(frame.text).group(1))
         b.name = strip_note(b.text)
+        artifacts.append(b)
+
+    for b in artifacts:
         b.groups = sorted(
             (o for o in artifacts if o is not b and o.area > b.area and o.contains(b.center)), key=lambda o: o.area
         )
 
     by_id = {b.id: b for b in artifacts}
-    stats = {"edges": len(edges), "unresolved": []}
+    unresolved = []
     for e in edges:
-        s, t = by_id.get(e.get("source")), by_id.get(e.get("target"))
-        if not s or not t:
-            stats["unresolved"].append(e.get("id"))
-        elif s not in t.own_upstream:
-            t.own_upstream.append(s)
+        source, target = by_id.get(e.get("source")), by_id.get(e.get("target"))
+        if not source or not target:
+            unresolved.append(e.get("id"))
+        elif source not in target.own_upstream:
+            target.own_upstream.append(source)
 
     artifacts = [b for b in artifacts if not EXAMPLE_NAMES.match(b.name)]
     artifacts.sort(key=lambda b: (b.phase_num, b.x, b.y))
-    return artifacts, stats
+    return Flow(artifacts, len(edges), unresolved)
 
 
 # ---------------------------------------------------------------- スキル
@@ -189,15 +210,20 @@ def read_flow(svg_path: Path) -> tuple[list[Box], dict]:
 class Skill:
     name: str
     phase_num: int
-    title: str
     output_paths: list[str]
-    titles: list[str]
+    titles: list[str]  # テンプレートの見出し
     artifacts_ja: list[str]
+
+    @property
+    def title(self) -> str:
+        """図にないスキルの行に出す成果物名。"""
+        return (self.artifacts_ja or self.titles or [self.name])[0]
 
 
 def section(md: str, heading: re.Pattern) -> str:
-    lines, out, inside = md.splitlines(), [], False
-    for line in lines:
+    """見出しが heading に合う「## 」節の本文を返す(該当する節が複数あれば連結する)。"""
+    out, inside = [], False
+    for line in md.splitlines():
         if line.startswith("## "):
             inside = bool(heading.search(line))
             continue
@@ -223,8 +249,21 @@ def frontmatter_list(md: str, key: str) -> list[str]:
     return values
 
 
-def read_skills(skills_dir: Path) -> dict[str, Skill]:
-    skills = {}
+def template_titles(skill_dir: Path) -> list[str]:
+    """テンプレートの H1 見出しから、プレースホルダと空の括弧を外した成果物名を集める。"""
+    titles = []
+    for tpl in sorted(skill_dir.glob("template*.md")):
+        h1 = re.search(r"^# (.+)$", tpl.read_text(encoding="utf-8"), flags=re.M)
+        if h1:
+            t = re.sub(r"\{\{[^}]*\}\}", "", h1.group(1))
+            t = re.sub(r"[((]\s*[))]", "", t).strip(" :::")
+            if t:
+                titles.append(t)
+    return titles
+
+
+def read_skills(skills_dir: Path) -> list[Skill]:
+    skills = []
     for skill_md in sorted(skills_dir.glob("*/SKILL.md")):
         name = skill_md.parent.name
         m = re.match(r"^d(\d+)-", name)
@@ -235,28 +274,21 @@ def read_skills(skills_dir: Path) -> dict[str, Skill]:
         paths = [p for p in re.findall(r"^\|\s*`([^`]+)`", out, flags=re.M) if p.startswith("docs/")]
         if not paths:
             continue  # 成果物を docs/ に出さないスキル(スキル作成用など)は対象外
-        titles = []
-        for tpl in sorted(skill_md.parent.glob("template*.md")):
-            h1 = re.search(r"^# (.+)$", tpl.read_text(encoding="utf-8"), flags=re.M)
-            if h1:
-                t = re.sub(r"\{\{[^}]*\}\}", "", h1.group(1))
-                t = re.sub(r"[((]\s*[))]", "", t).strip(" :::")
-                if t:
-                    titles.append(t)
-        artifacts_ja = frontmatter_list(text, "artifacts-ja")
-        title = artifacts_ja[0] if artifacts_ja else titles[0] if titles else name
-        skills[name] = Skill(name, int(m.group(1)), title, paths, titles, artifacts_ja)
+        skills.append(
+            Skill(name, int(m.group(1)), paths, template_titles(skill_md.parent), frontmatter_list(text, "artifacts-ja"))
+        )
     return skills
 
 
 def output_path_cell(paths: list[str]) -> str:
+    """出力パスが 1 つならそのまま、同じディレクトリに複数あればディレクトリ、それ以外は列挙する。"""
     if len(paths) == 1:
         return paths[0]
-    parents = {str(Path(p).parent).replace("\\", "/") for p in paths}
+    parents = {Path(p).parent.as_posix() for p in paths}
     return f"{parents.pop()}/" if len(parents) == 1 else LIST_SEPARATOR.join(paths)
 
 
-# ---------------------------------------------------------------- 略号(CLAUDE.md §8)
+# ---------------------------------------------------------------- 略号(CLAUDE.md §7)
 
 
 def normalize(name: str) -> str:
@@ -264,6 +296,7 @@ def normalize(name: str) -> str:
 
 
 def read_abbreviations(claude_md: Path) -> list[tuple[str, str]]:
+    """成果物略号の表を (正規化した成果物名, 略号) の並びで返す。"""
     text = claude_md.read_text(encoding="utf-8")
     m = re.search(r"^### 成果物略号\s*$(.*?)^### ", text, flags=re.M | re.S)
     if not m:
@@ -283,20 +316,42 @@ def abbreviation_for(names: list[str], table: list[tuple[str, str]]) -> str:
     return ""
 
 
-# ---------------------------------------------------------------- 出力
+# ---------------------------------------------------------------- 突き合わせ
 
 
-def main() -> None:
-    output_path = Path(sys.argv[1]).resolve() if len(sys.argv) > 1 else DEFAULT_OUTPUT
+@dataclass
+class Row:
+    phase_num: int
+    name: str
+    abbreviation: str = ""
+    output_path: str = ""
+    skill_name: str = ""
+    upstream: list[str] = field(default_factory=list)
 
-    artifacts, stats = read_flow(FLOW_SVG)
-    skills = read_skills(SKILLS_DIR)
-    abbreviations = read_abbreviations(CLAUDE_MD)
+    def cells(self) -> list[str]:
+        return [
+            f"D{self.phase_num}",
+            self.name,
+            self.abbreviation,
+            self.output_path,
+            self.skill_name,
+            LIST_SEPARATOR.join(self.upstream),
+        ]
 
-    warnings = []
-    # フロー図の成果物名 → スキル。各スキルの artifacts-ja から作る
+
+@dataclass
+class ArtifactList:
+    rows: list[Row]
+    flow_row_count: int
+    skill_only: list[Skill]
+    warnings: list[str]
+
+
+def map_skills_to_flow(skills: list[Skill], flow_names: set[str]) -> tuple[dict[str, Skill], list[str]]:
+    """フロー図の成果物名 → スキルの対応を、各スキルの artifacts-ja から作る。"""
     skill_by_flow_name: dict[str, Skill] = {}
-    for s in skills.values():
+    warnings = []
+    for s in skills:
         for name in s.artifacts_ja:
             if name in skill_by_flow_name:
                 warnings.append(
@@ -304,17 +359,33 @@ def main() -> None:
                 )
                 continue
             skill_by_flow_name[name] = s
-    flow_names = {b.name for b in artifacts}  # グループを除く前の名前で照合する
     for name, s in skill_by_flow_name.items():
         if name not in flow_names:
             warnings.append(f"artifacts-ja の成果物名がフロー図にありません: {name}({s.name})")
-    for s in skills.values():
-        if not s.artifacts_ja:
-            warnings.append(f"artifacts-ja がありません: {s.name}")
+    warnings.extend(f"artifacts-ja がありません: {s.name}" for s in skills if not s.artifacts_ja)
+    return skill_by_flow_name, warnings
+
+
+def skill_row(
+    phase_num: int, name: str, skill: Skill, abbreviation_names: list[str], abbreviations: list[tuple[str, str]]
+) -> Row:
+    """スキルと対応づいた行。略号は abbreviation_names のいずれかで引く。"""
+    return Row(
+        phase_num,
+        name,
+        abbreviation_for(abbreviation_names, abbreviations),
+        output_path_cell(skill.output_paths),
+        skill.name,
+    )
+
+
+def build_artifact_list(flow: Flow, skills: list[Skill], abbreviations: list[tuple[str, str]]) -> ArtifactList:
+    # グループを除く前の名前で照合する
+    skill_by_flow_name, warnings = map_skills_to_flow(skills, {b.name for b in flow.artifacts})
 
     # グループの箱(スキルと対応づかないもの)は行に出さず、上流では中の成果物に展開する
-    groups = {g for b in artifacts for g in b.groups if g.name not in skill_by_flow_name}
-    leaves = [b for b in artifacts if b not in groups]
+    groups = {g for b in flow.artifacts for g in b.groups if g.name not in skill_by_flow_name}
+    leaves = [b for b in flow.artifacts if b not in groups]
 
     def upstream_names(b: Box) -> list[str]:
         names: list[str] = []
@@ -328,46 +399,61 @@ def main() -> None:
     rows = []
     for b in leaves:
         skill = skill_by_flow_name.get(b.name)
-        rows.append([
-            f"D{b.phase_num}",
-            b.name,
-            abbreviation_for([b.name, *skill.titles], abbreviations) if skill else "",
-            output_path_cell(skill.output_paths) if skill else "",
-            skill.name if skill else "",
-            LIST_SEPARATOR.join(upstream_names(b)),
-        ])
+        if skill:
+            row = skill_row(b.phase_num, b.name, skill, [b.name, *skill.titles], abbreviations)
+        else:
+            row = Row(b.phase_num, b.name)
+        row.upstream = upstream_names(b)
+        rows.append(row)
 
     mapped = {skill_by_flow_name[b.name].name for b in leaves if b.name in skill_by_flow_name}
-    skill_only = [s for s in skills.values() if s.name not in mapped]
-    for s in sorted(skill_only, key=lambda s: (s.phase_num, s.name)):
-        rows.append([
-            f"D{s.phase_num}",
-            s.title,
-            abbreviation_for([*s.artifacts_ja, *s.titles], abbreviations),
-            output_path_cell(s.output_paths),
-            s.name,
-            "",
-        ])
+    skill_only = sorted((s for s in skills if s.name not in mapped), key=lambda s: (s.phase_num, s.name))
+    for s in skill_only:
+        rows.append(skill_row(s.phase_num, s.title, s, [*s.artifacts_ja, *s.titles], abbreviations))
 
-    rows.sort(key=lambda r: int(r[0][1:]))  # 安定ソート。図にないスキルの行は同じフェーズの末尾に入る
+    rows.sort(key=lambda r: r.phase_num)  # 安定ソート。図にないスキルの行は同じフェーズの末尾に入る
 
-    with output_path.open("w", encoding="utf-8-sig", newline="") as f:
+    if flow.unresolved_edges:
+        warnings.append(f"接続先が成果物でない矢印: {', '.join(flow.unresolved_edges)}")
+    return ArtifactList(rows, len(leaves), skill_only, warnings)
+
+
+# ---------------------------------------------------------------- 出力
+
+
+def write_csv(path: Path, rows: list[Row]) -> None:
+    with path.open("w", encoding="utf-8-sig", newline="") as f:
         writer = csv.writer(f, lineterminator="\n")
         writer.writerow(HEADER)
-        writer.writerows(rows)
+        writer.writerows(r.cells() for r in rows)
 
+
+def report(path: Path, result: ArtifactList, edge_count: int) -> None:
     try:
-        shown = output_path.relative_to(REPO_ROOT)
+        shown = path.relative_to(REPO_ROOT)
     except ValueError:
-        shown = output_path
+        shown = path
     print(f"成果物一覧を出力しました: {shown}")
-    print(f"  {len(rows)} 行(フロー図 {len(leaves)} 件 + 図にないスキル {len(skill_only)} 件)/ 矢印 {stats['edges']} 本")
-    if skill_only:
-        print(f"  フロー図にないスキル(上流は空欄): {', '.join(s.name for s in skill_only)}")
-    if stats["unresolved"]:
-        warnings.append(f"接続先が成果物でない矢印: {', '.join(stats['unresolved'])}")
-    for w in warnings:
+    print(
+        f"  {len(result.rows)} 行(フロー図 {result.flow_row_count} 件 + 図にないスキル {len(result.skill_only)} 件)"
+        f"/ 矢印 {edge_count} 本"
+    )
+    if result.skill_only:
+        print(f"  フロー図にないスキル(上流は空欄): {', '.join(s.name for s in result.skill_only)}")
+    for w in result.warnings:
         print(f"  ⚠️ {w}", file=sys.stderr)
+
+
+def main() -> None:
+    parser = argparse.ArgumentParser(description="成果物フロー図と成果物スキルから成果物一覧 CSV を生成する。")
+    default_shown = DEFAULT_OUTPUT.relative_to(REPO_ROOT).as_posix()
+    parser.add_argument("output", nargs="?", type=Path, default=DEFAULT_OUTPUT, help=f"出力先の CSV(既定: {default_shown})")
+    output_path = parser.parse_args().output.resolve()
+
+    flow = read_flow(FLOW_SVG)
+    result = build_artifact_list(flow, read_skills(SKILLS_DIR), read_abbreviations(CLAUDE_MD))
+    write_csv(output_path, result.rows)
+    report(output_path, result, flow.edge_count)
 
 
 if __name__ == "__main__":
