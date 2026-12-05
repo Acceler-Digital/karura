@@ -121,14 +121,29 @@ Claudeが推測・仮置きで埋めた箇所には可視マーカーを残す�
 | 成果物本体 | `docs/<phase>/<artifact-name>.md` |
 | 成果物スキル | `.claude/skills/<phase>-<artifact-name>/SKILL.md` |
 | 成果物テンプレート | `.claude/skills/<phase>-<artifact-name>/template.md` |
+| 図のテンプレート(図を別ファイルに書き出す成果物のみ) | `.claude/skills/<phase>-<artifact-name>/template.<図の形式>`(例: `template.drawio.svg`) |
 
 `<phase>`は`D0.project-management`, `D1.business-requirements`, `D2.system-requirements`などのフェーズ別ディレクトリ名。
 スキル名は`<phase>-<artifact-kebab>`形式(例: `d1-business-requirement-document`)。
 テンプレートはスキルと同一ディレクトリに同梱し、SKILL.mdから相対参照する。本リポジトリはClaudeを中核に据える前提のため、テンプレートはスキルが読み込む内部リソースとして扱う。
 
+### ファイル名の付け方
+
+ファイルを作る・名前を変えるときは、リーダブルコード(Dustin Boswell・Trevor Foucher著)の命名の考え方に従い、開かなくても何をするもの・何が書いてあるものかが分かる名前にする。
+
+- `util`・`helper`・`tmp`のように、何にでも当てはまる語だけで名付けない。何を対象に何をするかが分かる、具体的な語を選ぶ
+- `check`のように、何が返るか・何が起きるかが分からない動詞を使わない。見つける(`find`)・直す(`fix`)のように、結果が分かる動詞を選ぶ
+- フック専用の入口のファイル(`stop-hook.py`等)は作らず、処理本体のスクリプトをフックから直接呼ぶ。引数なしならフックとして動き、オプションを付けると単体でも走るようにする
+- 簡潔にするが、広く通じない省略はしない
+
+```text
+❌ check-edges.py                       何を確かめて、何が分かるのかが分からない
+✅ find-unconnected-lines-and-boxes.py  つながっていない線と箱を見つける
+```
+
 ### 成果物スキルの書き方
 
-成果物スキル(SKILL.md・template.md)を作成・更新するときの規約(template / SKILL / CLAUDEの責務分担、SKILL.mdの章構成と書かないもの、descriptionの記述方針)は`.claude/skills/d0-create-artifact-skill/skill-writing-rules.md`に定める。スキル経由・直接対話を問わず、成果物スキルを作成・更新する前に同ファイルを読む。
+成果物スキル(SKILL.md・template.md・図のテンプレート)を作成・更新するときの規約(template / SKILL / CLAUDEの責務分担、SKILL.mdの章構成と書かないもの、descriptionの記述方針)は`.claude/skills/d0-create-artifact-skill/skill-writing-rules.md`に定める。スキル経由・直接対話を問わず、成果物スキルを作成・更新する前に同ファイルを読む。
 
 ## 5. 参照元の境界
 
@@ -218,7 +233,23 @@ Claudeが成果物を生成・更新する際、**明示的な指示がない限
 | 英単語どうしの間 | `use **strict** mode` |
 | 太字の内側の端が記号のときの、`**`の外側 | `を **「なぜやるのか」** と` |
 
-Markdownファイルを作成・編集すると、PostToolUseフック(`.claude/hooks/lint-text-style.py`)が自動で削除する。削除で見出しのアンカーが変わった場合は、そのアンカーへのリンクもフックが書き換える。フックを通さずに編集したファイルは、`python3 -I .claude/hooks/lint-text-style.py --fix <path>...`で一括適用できる。リポジトリ全体の検査(和欧間スペースの残り・リンク切れ・フォーマット異常)は、ファイルを書き換えない`--check`で行う。
+Markdownファイルを作成・編集すると、PostToolUseフック(`.claude/hooks/lint-text-style.py`)が自動で削除する。削除で見出しのアンカーが変わった場合は、そのアンカーへのリンクもフックが書き換える。フックを通さずに編集したファイルは、`python3 .claude/hooks/lint-text-style.py --fix <path>...`で一括適用できる。リポジトリ全体の検査(和欧間スペースの残り・リンク切れ・フォーマット異常)は、ファイルを書き換えない`--check`で行う。
+
+### 名前を略さない
+
+章・成果物・図などの名前は、定義されたとおりに書き、自分で略さない。略した名前では、何を指すのかが読み手に伝わらないため。成果物に限らず、リポジトリ内のMarkdownすべて(スキル・CLAUDE.md等を含む)に適用する。
+
+```markdown
+<!-- ✅ -->
+遵守すべき重要ルール2に従い、横断UCのファイルは作らない
+C4モデル レベル2の図に無い線は描かない
+
+<!-- ❌ -->
+重要ルール2に従い、横断UCのファイルは作らない
+レベル2の図に無い線は描かない
+```
+
+IDの略号(`UC` / `ACT`等。§7)と、`SPA`・`API`のように広く通じる略語は、そのまま使ってよい。
 
 ## 7. IDの表記規約
 
@@ -353,3 +384,17 @@ Claudeがコミットを作成する際は以下を厳守する。
 
 - **トレーサビリティ(全件網羅)**: 上流が定義したIDは、下流成果物の「関連ID」列で取りこぼさず参照する。上流の全IDが下流のいずれかの行に少なくとも1回現れることを確認する
 - **段階導入ラベルの整合**: `[フェーズ2]`等の段階導入ラベルは、上流の同種ラベルと表記を揃え、上流で当該ラベルが付く項目由来のものに付与する
+
+## 11. 情報の置き場所(Single Source of Truth)
+
+1つの情報は1か所にだけ書き、ほかの場所からはそこを参照する。同じ内容が2か所に現れるのは設計上の不備とみなす。CLAUDE.md・スキル・テンプレート・スクリプトを作成・更新するときは、書こうとしている内容がすでに別の場所に無いかを確かめ、あればそちらを直すか参照する。
+
+置き場所ごとの分担は、HINTと本文は§2、template・SKILL・CLAUDE.mdは`skill-writing-rules.md`(§4)に定める。
+
+### 決定論的に確かめることは文書に書かない
+
+スクリプトやフックで必ず確かめることは、SKILL.mdやCLAUDE.mdに、Claudeが確かめる手順やセルフチェックの項目として書かない。何を確かめるかは、スクリプト冒頭のコメントにだけ書く。
+
+ただし、何をどう書くかという作り方の指示は、SKILL.mdに残す。スクリプトは出来上がったものを判定するだけで、作り方は教えないため。
+
+例: C4モデル レベル2の線のつながりは、スキルのStopフックが`find-unconnected-lines-and-boxes.py`で確かめるため、SKILL.mdのセルフチェックには書かない。線のセルに始点・終点のセルを持たせるという作り方の指示は、SKILL.mdに書く。
