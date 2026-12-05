@@ -1,9 +1,9 @@
 <!--
-振る舞いルールは`.claude/skills/d3-c4-level2-sequences/SKILL.md`、記法の骨格は`.claude/skills/d2-c4-level1-sequences/SKILL.md`、汎用規約はリポジトリ直下の`CLAUDE.md`を参照
+振る舞いルールは`.claude/skills/d3-c4-level2-sequences/SKILL.md`、汎用規約はリポジトリ直下の`CLAUDE.md`を参照
 -->
 
 # {{UC-N}}: {{UC名}}
-## 事前・事後処理
+## 事前条件・事後条件
 - **事前条件**: {{開始時点の業務状態}}
 - **事後条件**: 
     * {{成立したときの結果}}
