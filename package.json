@@ -5,6 +5,7 @@
     "package.jsonの配置場所がルート配下にある意図は、npmはpackage.jsonのあるフォルダ配下のファイルしかパッケージに含められない仕様であり、スキル一式(.claude/skills/ 等)を同梱したいため、同じリポジトリ直下に置いています。",
     "dependencies に依存パッケージを足すと、karura をインストールするたびに利用者がダウンロードすることになってしまうため、別の用途でNodeが必要になった場合は、このファイルには足さず、その都度置き方を検討してください。devDependencies(TypeScript など開発にだけ使うもの)は、利用者のインストールでは入りません。",
     "CLI は TypeScript で書いています。cli/src をビルドした cli/dist を公開し、テストは Node が型を取り除いて cli/test を直接動かします。そのため開発には、型を取り除いて動かせる Node 22.18 以上が要ります。利用者が動かすのはビルドした JavaScript なので、利用者の Node は engines のとおりです。",
+    "ビルドは scripts の prepare で行います。npm install github:Acceler-Digital/karura#<ブランチ> のように GitHub から入れたとき、npm は prepack を実行せず prepare だけを実行するため、prepack にすると cli/dist の無いパッケージが入り、karura コマンドが作られません。prepare は npm pack・npm publish のときと、このリポジトリで npm install したときにも実行されます。",
     "files に並べたもののうち、cli/ と module/ 以外は karura init で導入先にコピーされます。module/ にはモード別の部品を置き、karura init と karura mode が導入先に書くファイルを合成するときに使います。files にはパスをそのまま書き、ワイルドカードは使わないでください。",
     "パッケージ名を @acceler-digital/karura としているのは、karura という名前が既存のパッケージ karma と似ているとして、npm に登録を拒否されたためです。組織の名前付きのパッケージは既定で非公開になるため、publishConfig で公開に設定しています。"
   ],
@@ -51,7 +52,7 @@
     "typecheck": "tsc -p cli",
     "test": "npm run build && node --test \"cli/test/*.test.ts\"",
     "update-snapshots": "node cli/test/mode-snapshots.ts",
-    "prepack": "npm run build"
+    "prepare": "npm run build"
   },
   "devDependencies": {
     "@types/node": "^22.20.7",
