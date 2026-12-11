@@ -11,7 +11,7 @@ import {
   showBanner,
   type BannerStream,
 } from '../src/lib/banner.ts';
-import { VERSION } from '../src/lib/init.ts';
+import { VERSION } from '../src/lib/compose.ts';
 import type { ColorMode } from '../src/lib/terminal.ts';
 
 // write に渡された文字列を記録する、端末の代わり

@@ -3,12 +3,9 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
-import { composeFiles, loadModes, toPosixPath, type ComposedFile } from './compose.ts';
+import { toPosixPath, type ComposedFile } from './compose.ts';
 import { isPlainObject, parseJsonText } from './json-text.ts';
 import { MANIFEST_FILE, manifestContent, toJsonBuffer } from './project-state.ts';
-
-export { PACKAGE_ROOT, VERSION } from './compose.ts';
-export { MANIFEST_FILE, isInstalled } from './project-state.ts';
 
 // 既存があれば上書きせず、足りない設定だけを足す
 export const SETTINGS_FILE = '.claude/settings.json';
@@ -92,11 +89,6 @@ export function isHomeDirectory(dir: string): boolean {
     // dir がまだ無いなら、ホームフォルダではない
     return false;
   }
-}
-
-/** mode(省略時は既定のモード)で導入先に書くファイルのパス */
-export function listFilesToCopy(mode = loadModes().default): string[] {
-  return composeFiles(mode).map((file) => file.path);
 }
 
 /**

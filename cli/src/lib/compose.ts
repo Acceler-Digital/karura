@@ -24,7 +24,7 @@ export const VERSION = PACKAGE_JSON.version;
 const MODULE_DIR = 'module';
 const MODES_FILE = `${MODULE_DIR}/modes.json`;
 const ARTIFACT_FLOW_FILE = 'docs/D0.project-management/artifact-flow.drawio.svg';
-export const SKILLS_DIR = '.claude/skills/';
+const SKILLS_DIR = '.claude/skills/';
 const PATCH_EXTENSION = '.patch';
 // 部品では、導入先の .claude/ を claude/ と書く。Claude Code が部品のスキルを本物として読み込まないようにするため
 const PART_CLAUDE_DIR = 'claude/';
@@ -54,11 +54,14 @@ export interface ComposedFile {
   executable: boolean;
 }
 
+/** 成果物フローを読んだ結果。読めなければ、その理由 */
+type FlowReading = { boxes: ArtifactFlowBox[] } | { error: ArtifactFlowError };
+
 /** ベースのファイル。1 回の実行で 2 つのモードを合成するとき(モードの変更)に、読み直さずに使い回す */
 export interface BaseFiles {
   files: ReadonlyMap<string, ComposedFile>;
   /** ベースの成果物フローを読んだ結果。初めて使うときに読む */
-  flow?: { boxes: ArtifactFlowBox[] } | { error: ArtifactFlowError };
+  flow?: FlowReading;
 }
 
 /** 合成の結果 */
@@ -450,12 +453,12 @@ interface Part {
 }
 
 /** ベースのファイルを読む */
-export function readBaseFiles(packageRoot = PACKAGE_ROOT): BaseFiles {
+function readBaseFiles(packageRoot = PACKAGE_ROOT): BaseFiles {
   return { files: new Map(listBaseFiles(packageRoot).map((file) => [file, readComposedFile(packageRoot, file)])) };
 }
 
 // 成果物フローの箱を読む。読めなければ、その理由を返す
-function readFlow(content: Buffer): { boxes: ArtifactFlowBox[] } | { error: ArtifactFlowError } {
+function readFlow(content: Buffer): FlowReading {
   try {
     return { boxes: readArtifactFlowBoxes(content.toString('utf8')) };
   } catch (error) {
@@ -521,7 +524,7 @@ export function composeMode(mode: string, packageRoot = PACKAGE_ROOT, base?: Bas
   const flowPart = replacements.get(ARTIFACT_FLOW_FILE);
   const flowSource = flowPart?.source ?? ARTIFACT_FLOW_FILE;
   const baseFlowFile = baseFiles.files.get(ARTIFACT_FLOW_FILE);
-  let flow: { boxes: ArtifactFlowBox[] } | { error: ArtifactFlowError } | undefined;
+  let flow: FlowReading | undefined;
   if (flowPart) flow = readFlow(fs.readFileSync(path.join(packageRoot, flowPart.source)));
   else if (baseFlowFile) flow = baseFiles.flow ??= readFlow(baseFlowFile.content);
   if (flow === undefined) fail(ARTIFACT_FLOW_FILE, '成果物フローが見つかりません');

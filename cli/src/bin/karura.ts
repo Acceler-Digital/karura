@@ -30,6 +30,10 @@ import { createDecorator, padEndToWidth } from '../lib/terminal.ts';
 const EXIT_CODE = { SUCCESS: 0, FAILURE: 1, USAGE_ERROR: 2 } as const;
 const CANCELED = 'キャンセルしました。何も変更していません。';
 
+// モードの一覧の、モード ID の表示の幅(半角の文字数)
+const MODE_ID_WIDTH = 16;
+const formatModeRow = (id: string, label: string) => `${id.padEnd(MODE_ID_WIDTH)}${label}`;
+
 // モードの一覧は modes.json から作る。モードを足したときに、ヘルプの文言を直さずに済むようにするため
 const helpText = (modeList: ModeList) => `KARURA v${VERSION}
 
@@ -47,7 +51,7 @@ const helpText = (modeList: ModeList) => `KARURA v${VERSION}
   -v, --version       バージョンを表示する
 
 モード:
-${modeList.modes.map(({ id, label }) => `  ${id.padEnd(16)}${label}${id === modeList.default ? '(既定)' : ''}`).join('\n')}
+${modeList.modes.map(({ id, label }) => `  ${formatModeRow(id, label)}${id === modeList.default ? '(既定)' : ''}`).join('\n')}
 `;
 
 const PLAN_LABELS: Record<Action, string> = {
@@ -117,7 +121,13 @@ function formatPathPairs(pairs: [left: string, right: string][]): string[] {
   return pairs.map(([left, right]) => `${left.padEnd(width)}  ->  ${right}`);
 }
 
-function printNextStepList(nextSteps: { title: string; lines: string[] }[]): void {
+/** 「次にすること」の 1 項目 */
+interface NextStep {
+  title: string;
+  lines: string[];
+}
+
+function printNextStepList(nextSteps: NextStep[]): void {
   if (nextSteps.length === 0) return;
   console.log(`\n${decorate.emoji('🚀')}${decorate.bold('次にすること')}`);
   for (const [index, { title, lines }] of nextSteps.entries()) {
@@ -126,14 +136,14 @@ function printNextStepList(nextSteps: { title: string; lines: string[] }[]): voi
   }
 }
 
-const mergeStep = (pairs: [copyPath: string, originalPath: string][]) => ({
+const mergeStep = (pairs: [copyPath: string, originalPath: string][]): NextStep => ({
   title: 'KARURAの版を手元のファイルに取り込んでから、KARURAの版を削除してください:',
   lines: formatPathPairs(pairs),
 });
 
 function printNextSteps(targetDir: string, karuraCopies: KaruraCopyStep[]): void {
   const cdCommand = toCdCommand(targetDir);
-  const nextSteps: { title: string; lines: string[] }[] = [];
+  const nextSteps: NextStep[] = [];
   if (karuraCopies.length > 0) nextSteps.push(mergeStep(karuraCopies.map((step) => [step.relativePath, step.keptPath])));
   nextSteps.push({
     title: 'プロジェクトでClaude Codeを起動してください:',
@@ -215,12 +225,13 @@ const OPERATION_LABELS: readonly [action: FileAction, label: string][] = [
   ['conflict', '確認'],
 ];
 
-function describeConflict(reason: ConflictReason | undefined, to: ModeDefinition): string {
-  if (reason === 'user-created') return '手元で作ったファイル';
-  if (reason === 'modified-unused') return `手元で変更したファイル。${to.label}では使わない`;
-  if (reason === 'modified-same') return '手元で変更したファイル。KARURAの版は変わらない';
-  return '手元で変更したファイル';
-}
+// 「確認」のファイルに添える、確認の対象になった理由
+const CONFLICT_NOTES: Record<ConflictReason, (to: ModeDefinition) => string> = {
+  'user-created': () => '手元で作ったファイル',
+  modified: () => '手元で変更したファイル',
+  'modified-same': () => '手元で変更したファイル。KARURAの版は変わらない',
+  'modified-unused': (to) => `手元で変更したファイル。${to.label}では使わない`,
+};
 
 function printModePlan(plan: ModeChangePlan, reportPath: string | null): void {
   const { from, to, artifacts } = plan;
@@ -230,7 +241,7 @@ function printModePlan(plan: ModeChangePlan, reportPath: string | null): void {
     console.log('\nKARURAのファイル');
     for (const [action, label] of OPERATION_LABELS) {
       for (const operation of operations.filter((candidate) => candidate.action === action)) {
-        const note = action === 'conflict' ? ` (${describeConflict(operation.reason, to)})` : '';
+        const note = operation.reason ? ` (${CONFLICT_NOTES[operation.reason](to)})` : '';
         console.log(`  ${padEndToWidth(label, OPERATION_LABEL_WIDTH)}${operation.path}${note}`);
       }
     }
@@ -251,35 +262,33 @@ function printModePlan(plan: ModeChangePlan, reportPath: string | null): void {
 // 修正したファイルの扱いの選択肢。確認の対象の種類に合わせて文言を変える
 function conflictChoices(plan: ModeChangePlan, stamp: string): Choice<ConflictResolution>[] {
   const conflicts = conflictsOf(plan);
-  // 新しいモードにもあり、残すと横に Karura の版を置くもの(ケース 3・6)
-  const copied = conflicts.find((file) => file.reason === 'user-created' || file.reason === 'modified');
-  // 新しいモードにもあり、Karura の版が変わらないので、残すならそのまま残すもの(ケース 7)
-  const hasSame = conflicts.some((file) => file.reason === 'modified-same');
-  const hasUnused = conflicts.some((file) => file.reason === 'modified-unused');
-  const label = plan.to.label;
+  const has = (reason: ConflictReason) => conflicts.some((file) => file.reason === reason);
+  const choices = (keep: string, overwrite: string): Choice<ConflictResolution>[] => [
+    { value: 'keep', label: keep },
+    { value: 'overwrite', label: overwrite },
+    CANCEL_CHOICE,
+  ];
+  const unused = `${plan.to.label}で使わない`;
   const savedTo = `(手元のファイルは${backupDirOf(stamp)}に退避する)`;
-  let keepReplaced: string | null = null;
+  // 新しいモードでも使うファイルを残すときの文言。残すと横に KARURA の版を置くもの(ケース 3・6)があれば、例を示す。
+  // KARURA の版が変わらないもの(ケース 7)は、残すならそのまま残る
+  const copied = conflicts.find((file) => file.reason === 'user-created' || file.reason === 'modified');
+  let keepUsedFiles: string | null = null;
   if (copied) {
     const example = path.posix.basename(copied.path);
-    const target = hasSame ? 'KARURAの新しい版があるファイルは、その版' : 'KARURAの新しい版';
-    keepReplaced = `手元のファイルを残し、${target}を横に置く(例: ${example} -> ${toKaruraCopyPath(example)})`;
-  } else if (hasSame) {
-    keepReplaced = '手元のファイルを、そのまま残す';
+    const target = has('modified-same') ? 'KARURAの新しい版があるファイルは、その版' : 'KARURAの新しい版';
+    keepUsedFiles = `手元のファイルを残し、${target}を横に置く(例: ${example} -> ${toKaruraCopyPath(example)})`;
+  } else if (has('modified-same')) {
+    keepUsedFiles = '手元のファイルを、そのまま残す';
   }
-  let keep: string;
-  let overwrite: string;
-  if (!hasUnused) {
-    keep = keepReplaced!;
-    overwrite = `手元のファイルをKARURAの版で置き換える${savedTo}`;
-  } else if (!keepReplaced) {
-    keep = `${label}で使わない手元のファイルを、そのまま残す`;
-    overwrite = `${label}で使わない手元のファイルを削除する${savedTo}`;
-  } else {
-    // 残すと、使わないファイルもそのまま残る。横に置くものが無ければ、まとめて「そのまま残す」と言える
-    keep = copied ? `${keepReplaced}。${label}で使わないファイルは、そのまま残す` : keepReplaced;
-    overwrite = `手元のファイルをKARURAの版で置き換え、${label}で使わないファイルは削除する${savedTo}`;
-  }
-  return [{ value: 'keep', label: keep }, { value: 'overwrite', label: overwrite }, CANCEL_CHOICE];
+
+  if (!has('modified-unused')) return choices(keepUsedFiles!, `手元のファイルをKARURAの版で置き換える${savedTo}`);
+  if (keepUsedFiles === null) return choices(`${unused}手元のファイルを、そのまま残す`, `${unused}手元のファイルを削除する${savedTo}`);
+  // 残すと、使わないファイルもそのまま残る。横に置くものが無ければ、まとめて「そのまま残す」と言える
+  return choices(
+    copied ? `${keepUsedFiles}。${unused}ファイルは、そのまま残す` : keepUsedFiles,
+    `手元のファイルをKARURAの版で置き換え、${unused}ファイルは削除する${savedTo}`,
+  );
 }
 
 /** 確認する(仕様書 §7.8)。どこかでキャンセルされたら null を返す */
@@ -311,7 +320,7 @@ async function askModeChange(plan: ModeChangePlan, stamp: string): Promise<ModeC
 function printModeChangeSummary(plan: ModeChangePlan, result: ModeChangeResult): void {
   console.log(`${decorate.emoji('✅')}${decorate.bold(`モードを${formatMode(plan.to)}に変えました`)}`);
   if (result.backupDir) console.log(`   手元のファイルと成果物を、${result.backupDir}に退避しました`);
-  const nextSteps: { title: string; lines: string[] }[] = [];
+  const nextSteps: NextStep[] = [];
   if (result.karuraCopies.length > 0) nextSteps.push(mergeStep(result.karuraCopies.map(({ path: copyPath, originalPath }) => [copyPath, originalPath])));
   const { changed, missing } = plan.artifacts;
   if (changed.length > 0) {
@@ -331,12 +340,11 @@ function printModeChangeSummary(plan: ModeChangePlan, result: ModeChangeResult):
 }
 
 /**
- * 導入済みのプロジェクトのモードを fromMode から toMode へ変える。
+ * 導入済みのプロジェクトのモードを、今のモードから toMode へ変える。
  * dryRunCommand は、端末でないときに示す、計画を見るためのコマンド
  */
 async function switchMode(
   targetDir: string,
-  fromMode: string,
   toMode: string,
   { dryRun, json, dryRunCommand }: { dryRun: boolean; json: boolean; dryRunCommand: string },
 ): Promise<number> {
@@ -346,7 +354,7 @@ async function switchMode(
       `変わる内容を見るには、次を実行してください: ${dryRunCommand}`,
     ]);
   }
-  const plan = planModeChange(targetDir, toMode, { fromMode, manifest });
+  const plan = planModeChange(targetDir, toMode, { manifest });
   if (dryRun) {
     if (json) {
       printJson(toPlanJson(plan));
@@ -405,7 +413,7 @@ function showMode({ json }: { json: boolean }): number {
   }
   console.log(`今のモード: ${formatMode(findMode(modeList, current))}\n`);
   console.log('モード:');
-  for (const { id, label } of modeList.modes) console.log(`${id === current ? '*' : ' '} ${id.padEnd(16)}${label}`);
+  for (const { id, label } of modeList.modes) console.log(`${id === current ? '*' : ' '} ${formatModeRow(id, label)}`);
   console.log('\nモードを変えるには、次を実行してください: karura mode <mode-id>');
   return EXIT_CODE.SUCCESS;
 }
@@ -419,7 +427,7 @@ async function runMode(modeId: string, { dryRun, json }: { dryRun: boolean; json
     else console.log(`モードはすでに${formatMode(mode)}です。何も変更していません。`);
     return EXIT_CODE.SUCCESS;
   }
-  return switchMode(targetDir, current, modeId, { dryRun, json, dryRunCommand: `karura mode ${modeId} --dry-run` });
+  return switchMode(targetDir, modeId, { dryRun, json, dryRunCommand: `karura mode ${modeId} --dry-run` });
 }
 
 // ---------------------------------------------------------------- 導入
@@ -448,7 +456,7 @@ async function runInit(
       // モードを変えるときは、利用者のファイルを上書きする前に必ず確認するため、--force は使えない
       if (force) throw new UsageError('モードを変えるときは、--forceを使えません。--forceを付けずにもう一度実行し、変わる内容を確かめてください。');
       const dirArgument = dir === '.' ? '' : ` ${quoteArgument(dir)}`;
-      return switchMode(targetDir, currentMode, requestedMode, {
+      return switchMode(targetDir, requestedMode, {
         dryRun,
         json: false,
         dryRunCommand: `karura init${dirArgument} --mode ${requestedMode} --dry-run`,

@@ -310,14 +310,15 @@ function planArtifacts(
 // ---------------------------------------------------------------- 計画(仕様書 §7.3〜§7.5)
 
 /**
- * 何も書かずに、fromMode から toMode へ変えるときの計画を作る。
+ * 何も書かずに、今のモード(導入記録の mode)から toMode へ変えるときの計画を作る。
  * 合成に失敗したときは ComposeError を、settings.json が JSON として読めなければ KaruraError を投げる
  */
 export function planModeChange(
   targetDir: string,
   toMode: string,
-  { fromMode, manifest, packageRoot = PACKAGE_ROOT }: { fromMode: string; manifest: Manifest; packageRoot?: string },
+  { manifest, packageRoot = PACKAGE_ROOT }: { manifest: Manifest; packageRoot?: string },
 ): ModeChangePlan {
+  const fromMode = manifest.mode;
   const modeList = loadModes(packageRoot);
   const oldComposition = composeMode(fromMode, packageRoot);
   const newComposition = composeMode(toMode, packageRoot, oldComposition.base);
@@ -343,12 +344,10 @@ export function planModeChange(
     const newFile = newFiles.get(target);
     const current = readObserved(target);
     const conflict = (reason: ConflictReason): PlannedFile => {
-      // 6・7・10 は今のモードで Karura が書いた版と、3 は新しいモードの版と比べる(仕様書 §7.7)。
-      // 7 は、新旧のモードで Karura の版が同じなので、今のモードの合成結果に無いときは新しいモードの版と比べる
-      const [karuraFile, karuraLabel] =
-        reason === 'user-created'
-          ? [newFile, `${target} (${toMode}モードのKARURAの版)`]
-          : [oldFiles.get(target) ?? (reason === 'modified-same' ? newFile : undefined), `${target} (${fromMode}モードでKARURAが書いた版)`];
+      // 3 は新しいモードの版と、6・10 は今のモードで Karura が書いた版と比べる(仕様書 §7.7)。
+      // 7 は、Karura が前回書いた版と新しいモードの版が同じなので、新しいモードの版と比べる
+      const karuraFile = reason === 'user-created' || reason === 'modified-same' ? newFile : oldFiles.get(target);
+      const karuraLabel = reason === 'user-created' ? `${target} (${toMode}モードのKARURAの版)` : `${target} (${fromMode}モードでKARURAが書いた版)`;
       const diffSource = { karuraContent: karuraFile?.content ?? Buffer.alloc(0), karuraLabel, userContent: current.content, userLabel: `${target} (手元のファイル)` };
       return { path: target, action: 'conflict', reason, diffSource, newFile };
     };
@@ -471,6 +470,10 @@ export function toPlanJson(plan: ModeChangePlan) {
 
 // ---------------------------------------------------------------- 差分のレポート(仕様書 §7.7)
 
+/** 退避用のフォルダ(末尾に /) */
+export const backupDirOf = (stamp: string) => `${BACKUP_DIR}/${stamp}/`;
+const reportPathOf = (stamp: string) => `${REPORTS_DIR}/mode-change-${stamp}.diff`;
+
 // 実行した端末の現地時刻の、年・月・日・時・分・秒(月以降は 2 桁)
 const dateParts = (now: Date) =>
   [now.getFullYear(), now.getMonth() + 1, now.getDate(), now.getHours(), now.getMinutes(), now.getSeconds()].map((value) =>
@@ -484,14 +487,11 @@ const dateParts = (now: Date) =>
 export function chooseStamp(targetDir: string, now = new Date()): string {
   const [year, month, day, hours, minutes, seconds] = dateParts(now);
   const base = `${year}${month}${day}-${hours}${minutes}${seconds}`;
-  const isTaken = (stamp: string) =>
-    fs.existsSync(path.join(targetDir, REPORTS_DIR, `mode-change-${stamp}.diff`)) || fs.existsSync(path.join(targetDir, BACKUP_DIR, stamp));
+  const isTaken = (stamp: string) => fs.existsSync(path.join(targetDir, reportPathOf(stamp))) || fs.existsSync(path.join(targetDir, BACKUP_DIR, stamp));
   let stamp = base;
   for (let suffix = 2; isTaken(stamp); suffix++) stamp = `${base}-${suffix}`;
   return stamp;
 }
-
-export const backupDirOf = (stamp: string) => `${BACKUP_DIR}/${stamp}/`;
 
 /**
  * 確認の対象のファイルの差分を、レポートに書く。書いたレポートのパス(導入先からの相対パス)を返す。
@@ -500,7 +500,7 @@ export const backupDirOf = (stamp: string) => `${BACKUP_DIR}/${stamp}/`;
 export function writeReport(plan: ModeChangePlan, stamp: string, now = new Date()): string | null {
   const conflicts = conflictsOf(plan);
   if (conflicts.length === 0) return null;
-  const reportPath = `${REPORTS_DIR}/mode-change-${stamp}.diff`;
+  const reportPath = reportPathOf(stamp);
   const [year, month, day, hours, minutes, seconds] = dateParts(now);
   const header = [
     '# KARURAのモード変更の差分レポート',
@@ -549,16 +549,19 @@ interface Operations {
 
 function buildOperations(plan: ModeChangePlan, answers: ModeChangeAnswers): Operations {
   const operations: Operations = { backups: [], writes: [], deletes: [], moves: [], manifestFiles: {}, karuraCopies: [] };
+  // 台帳に、Karura の版のハッシュを記録する
+  const record = (filePath: string, content: Buffer) => {
+    operations.manifestFiles[filePath] = sha256(content);
+  };
   const write = (filePath: string, file: { content: Buffer; executable: boolean }) => {
     operations.writes.push({ path: filePath, content: file.content, executable: file.executable });
-    operations.manifestFiles[filePath] = sha256(file.content);
+    record(filePath, file.content);
   };
   if (conflictsOf(plan).length > 0 && answers.conflicts === undefined) throw new Error('The answer for the conflicts is missing.');
   // 利用者のファイルを残し、Karura の版を *.karura.* として横に置く。同じ内容の *.karura.* が既にあれば書かない
   const keepUserFile = (originalPath: string, newFile: ComposedFile) => {
     const copyPath = toKaruraCopyPath(originalPath);
-    const hash = sha256(newFile.content);
-    if (plan.observed.get(copyPath) === hash) operations.manifestFiles[copyPath] = hash;
+    if (plan.observed.get(copyPath) === sha256(newFile.content)) record(copyPath, newFile.content);
     else write(copyPath, newFile);
     operations.karuraCopies.push({ path: copyPath, originalPath });
   };
@@ -566,29 +569,22 @@ function buildOperations(plan: ModeChangePlan, answers: ModeChangeAnswers): Oper
   const pendingCopies = new Set(plan.karuraCopies.filter((copy) => copy.exists).map((copy) => copy.originalPath));
   for (const file of plan.files) {
     const { newFile } = file;
-    if (file.action === 'delete') {
-      operations.deletes.push(file.path);
-    } else if (file.action !== 'conflict') {
-      if (file.action === 'skip') operations.manifestFiles[file.path] = sha256(newFile!.content);
-      else write(file.path, newFile!);
-    } else if (newFile) {
-      // ケース 3・6・7: 残すなら Karura の版を横に置き、上書きするなら利用者のファイルを退避してから書く
-      if (answers.conflicts === 'keep' && file.reason === 'modified-same') {
-        // Karura の版は変わらないので、*.karura.* を新しく置かない。前回置いた *.karura.* があれば、そのまま置いておく。
-        // 無ければ、台帳には Karura の版のハッシュを記録し、以後のモード変更でも修正したファイルと判定できるようにする(仕様書 §7.4)
-        if (pendingCopies.has(file.path)) keepUserFile(file.path, newFile);
-        else operations.manifestFiles[file.path] = sha256(newFile.content);
-      } else if (answers.conflicts === 'keep') {
-        keepUserFile(file.path, newFile);
-      } else {
-        operations.backups.push(file.path);
-        write(file.path, newFile);
-      }
-    } else if (answers.conflicts === 'overwrite') {
-      // ケース 10: 上書きなら、退避してから消す。残すなら、以後は利用者のファイルとして扱う
+    if (file.action === 'delete') operations.deletes.push(file.path);
+    else if (file.action === 'skip') record(file.path, newFile!.content);
+    else if (file.action !== 'conflict') write(file.path, newFile!);
+    else if (answers.conflicts === 'overwrite') {
+      // 上書き: 利用者のファイルを退避してから、Karura の版を書く。新しいモードで使わないファイル(ケース 10)は消す
       operations.backups.push(file.path);
-      operations.deletes.push(file.path);
+      if (newFile) write(file.path, newFile);
+      else operations.deletes.push(file.path);
+    } else if (newFile) {
+      // 残す: Karura の版を *.karura.* として横に置く。ただし Karura の版が変わらないもの(modified-same)は、
+      // 前回置いた *.karura.* がまだあれば、そのまま置いておく。無ければ何も置かず、台帳に Karura の版のハッシュを記録して、
+      // 以後のモード変更でも修正したファイルと判定できるようにする(仕様書 §7.4)
+      if (file.reason === 'modified-same' && !pendingCopies.has(file.path)) record(file.path, newFile.content);
+      else keepUserFile(file.path, newFile);
     }
+    // 残す: 新しいモードで使わないファイル(ケース 10)は、以後は利用者のファイルとして扱うので、何もしない
   }
   for (const copy of plan.karuraCopies) {
     if (!copy.exists) continue;
@@ -598,7 +594,7 @@ function buildOperations(plan: ModeChangePlan, answers: ModeChangeAnswers): Oper
   }
   const { settings } = plan;
   if (settings?.action === 'create' || settings?.action === 'merge') write(SETTINGS_FILE, settings);
-  else if (settings?.action === 'skip') operations.manifestFiles[SETTINGS_FILE] = sha256(settings.content);
+  else if (settings?.action === 'skip') record(SETTINGS_FILE, settings.content);
   if (answers.moveUnusedArtifacts) operations.moves.push(...plan.artifacts.unused.map(({ path: artifactPath }) => artifactPath));
   return operations;
 }

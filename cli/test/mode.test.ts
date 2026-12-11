@@ -19,7 +19,7 @@ import {
   type FileOperations,
   type ModeChangeAnswers,
 } from '../src/lib/mode.ts';
-import { MANIFEST_FILE, readCurrentMode, readManifest } from '../src/lib/project-state.ts';
+import { MANIFEST_FILE, readManifest } from '../src/lib/project-state.ts';
 import { exists, makeProject, makeTempDir, readJson, readText, writeFile } from './helpers.ts';
 import { MODES, composedText, makeFixturePackage, makeSkillMd } from './fixture-package.ts';
 
@@ -44,8 +44,7 @@ function install(packageRoot: string, mode = 'large', files: Record<string, stri
 }
 
 function plan(packageRoot: string, dir: string, toMode = 'poc') {
-  const fromMode = readCurrentMode(dir, loadModes(packageRoot));
-  return planModeChange(dir, toMode, { fromMode, manifest: readManifest(dir, loadModes(packageRoot)), packageRoot });
+  return planModeChange(dir, toMode, { manifest: readManifest(dir, loadModes(packageRoot)), packageRoot });
 }
 
 const decisionOf = (modePlan: ReturnType<typeof plan>, filePath: string) => {

@@ -3,7 +3,8 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
-import { MANIFEST_FILE, VERSION } from '../src/lib/init.ts';
+import { VERSION } from '../src/lib/compose.ts';
+import { MANIFEST_FILE } from '../src/lib/project-state.ts';
 import {
   CANCELED,
   OWN_CLAUDE_MD,

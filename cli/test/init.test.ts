@@ -1,11 +1,12 @@
 // karura init がどのファイルをどう書くか(cli/src/lib/init.ts)のテスト。
 // 出力は端末でないため、利用者に尋ねる動きやロゴの表示は cli.test.ts で確かめる
 import assert from 'node:assert/strict';
-import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
-import { MANIFEST_FILE, PACKAGE_ROOT, VERSION, addMissing, listFilesToCopy, toKaruraCopyPath } from '../src/lib/init.ts';
+import { PACKAGE_ROOT, VERSION, composeFiles, loadModes } from '../src/lib/compose.ts';
+import { SETTINGS_FILE, addMissing, sha256, toKaruraCopyPath } from '../src/lib/init.ts';
+import { MANIFEST_FILE } from '../src/lib/project-state.ts';
 import {
   OWN_CLAUDE_MD,
   assertExitCode,
@@ -23,7 +24,8 @@ import {
   skipOnWindowsOrRoot,
 } from './helpers.ts';
 
-const SETTINGS_FILE = '.claude/settings.json';
+// 既定のモードで導入先に書くファイルのパス
+const FILES_TO_COPY = composeFiles(loadModes().default).map((file) => file.path);
 const KARURA_SETTINGS = readJson(PACKAGE_ROOT, SETTINGS_FILE);
 const IMPORTANT_TEXT = '大事なファイル\n';
 
@@ -39,7 +41,6 @@ function makeProjectNextToImportantFile() {
 
 describe('導入', () => {
   test('コピー対象に必要なファイルが含まれる', () => {
-    const files = listFilesToCopy();
     for (const expected of [
       'CLAUDE.md',
       SETTINGS_FILE,
@@ -47,9 +48,9 @@ describe('導入', () => {
       'scripts/check-markers.sh',
       'docs/D0.project-management/artifact-flow.md',
     ]) {
-      assert.ok(files.includes(expected), expected);
+      assert.ok(FILES_TO_COPY.includes(expected), expected);
     }
-    assert.ok(files.every((file) => !file.startsWith('cli/')), 'CLI 自身はコピーしない');
+    assert.ok(FILES_TO_COPY.every((file) => !file.startsWith('cli/')), 'CLI 自身はコピーしない');
   });
 
   test('空のディレクトリに全ファイルを作成し、導入記録を書く', () => {
@@ -58,10 +59,10 @@ describe('導入', () => {
 
     const manifest = readJson(dir, MANIFEST_FILE);
     assert.equal(manifest.karuraVersion, VERSION);
-    assert.deepEqual(Object.keys(manifest.files), listFilesToCopy());
-    for (const file of listFilesToCopy()) {
+    assert.deepEqual(Object.keys(manifest.files), FILES_TO_COPY);
+    for (const file of FILES_TO_COPY) {
       assert.ok(isKaruraFile(dir, file), file);
-      assert.equal(manifest.files[file], createHash('sha256').update(readFile(dir, file)).digest('hex'), file);
+      assert.equal(manifest.files[file], sha256(readFile(dir, file)), file);
     }
     if (process.platform !== 'win32') {
       assert.ok(fs.statSync(path.join(dir, 'scripts/check-markers.sh')).mode & 0o100);

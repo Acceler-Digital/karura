@@ -37,13 +37,13 @@ function diffLines(a: Line[], b: Line[]): Change[] {
   if ((n + 1) * (m + 1) > MAX_TABLE_SIZE) {
     changes.push(...oldMiddle.map((line): Change => ({ kind: '-', line })), ...newMiddle.map((line): Change => ({ kind: '+', line })));
   } else {
-    // lengths[i * (m + 1) + j]: oldMiddle[i..] と newMiddle[j..] の最長共通部分列の長さ
+    // lengths[indexOf(i, j)]: oldMiddle[i..] と newMiddle[j..] の最長共通部分列の長さ
     const lengths = new Uint32Array((n + 1) * (m + 1));
+    const indexOf = (i: number, j: number) => i * (m + 1) + j;
+    const lengthOf = (i: number, j: number) => lengths[indexOf(i, j)]!;
     for (let i = n - 1; i >= 0; i--) {
       for (let j = m - 1; j >= 0; j--) {
-        lengths[i * (m + 1) + j] = sameLine(oldMiddle[i]!, newMiddle[j]!)
-          ? lengths[(i + 1) * (m + 1) + j + 1]! + 1
-          : Math.max(lengths[(i + 1) * (m + 1) + j]!, lengths[i * (m + 1) + j + 1]!);
+        lengths[indexOf(i, j)] = sameLine(oldMiddle[i]!, newMiddle[j]!) ? lengthOf(i + 1, j + 1) + 1 : Math.max(lengthOf(i + 1, j), lengthOf(i, j + 1));
       }
     }
     let i = 0;
@@ -52,7 +52,7 @@ function diffLines(a: Line[], b: Line[]): Change[] {
       if (i < n && j < m && sameLine(oldMiddle[i]!, newMiddle[j]!)) {
         changes.push({ kind: ' ', line: oldMiddle[i++]! });
         j++;
-      } else if (i < n && (j === m || lengths[(i + 1) * (m + 1) + j]! >= lengths[i * (m + 1) + j + 1]!)) {
+      } else if (i < n && (j === m || lengthOf(i + 1, j) >= lengthOf(i, j + 1))) {
         // どちらでもよいときは、消した行を先に示す
         changes.push({ kind: '-', line: oldMiddle[i++]! });
       } else {

@@ -5,15 +5,17 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
-import { loadModes } from '../src/lib/compose.ts';
+import { composeFiles, loadModes } from '../src/lib/compose.ts';
+import { applyPlan, planInit } from '../src/lib/init.ts';
 import { MANIFEST_FILE } from '../src/lib/project-state.ts';
 import { CANCELED, assertExitCode, exists, makeTempDir, readJson, readText, runKarura, runKaruraInTerminal, runKaruraWith, writeFile } from './helpers.ts';
 const MODES = loadModes().modes;
+const LARGE_FILES = composeFiles('large');
 
-/** 大規模モードで導入したプロジェクトを作る */
+/** 大規模モードで導入したプロジェクトを作る。karura init --mode large と同じ導入を、karura を起動せずに行う */
 function installLarge(): string {
   const dir = makeTempDir();
-  assertExitCode(runKarura('init', dir, '--mode', 'large'), 0);
+  applyPlan(planInit(dir, LARGE_FILES, 'large'));
   return dir;
 }
 
