@@ -22,7 +22,7 @@ const switchInTerminal = (dir: string, input: string, mode = 'poc') => runKarura
 
 /**
  * filePath を台帳から外し、利用者が同じパスに作ったファイル(仕様書 §7.3 のケース 3)にする。
- * 同梱しているモードは中身がベースと同じで、修正しただけでは確認の対象にならない(ケース 7)ため、確認の対象はこうして作る
+ * 同梱しているモードは中身がベースと同じで、修正しただけではケース 7 になるため、ケース 3 はこうして作る
  */
 function makeUserCreatedFile(dir: string, filePath: string, content: string): void {
   const manifest = readJson(dir, MANIFEST_FILE);
@@ -173,15 +173,29 @@ describe('karura mode <モード ID>(モードの変更)', () => {
     assert.ok(exists(dir, 'CLAUDE.karura.md'));
   });
 
-  test('修正したファイルでも、新旧のモードで Karura の版が同じなら、確認せずに残す', () => {
+  test('修正したファイルは、新旧のモードで Karura の版が同じでも確認し、「残す」ならそのまま残す', () => {
     const dir = installLarge();
     const recordedHash = readJson(dir, MANIFEST_FILE).files['CLAUDE.md'];
     writeFile(dir, 'CLAUDE.md', '# 修正した規約\n');
-    const result = switchInTerminal(dir, 'poc\n');
+    const result = switchInTerminal(dir, '1\npoc\n');
     assertExitCode(result, 0);
-    assert.doesNotMatch(result.stdout, /確認 |差分のレポート/);
+    assert.match(result.stdout, /確認 {6}CLAUDE\.md \(手元で変更したファイル。KARURAの版は変わらない\)/);
+    assert.match(result.stdout, /差分のレポートで確かめられます: /);
+    assert.match(result.stdout, /1\) 手元のファイルを、そのまま残す\n/);
+    assert.doesNotMatch(result.stdout, /KARURAの版を手元のファイルに取り込んで/, '横に置くものが無ければ、取り込みを案内しない');
     assert.equal(readText(dir, 'CLAUDE.md'), '# 修正した規約\n');
+    assert.ok(!exists(dir, 'CLAUDE.karura.md'));
     assert.equal(readJson(dir, MANIFEST_FILE).files['CLAUDE.md'], recordedHash, '次のモード変更でも、修正したファイルと分かるよう、Karura の版のハッシュを残す');
+  });
+
+  test('Karura の版が変わるファイルと変わらないファイルがあれば、「残す」の選択肢で、横に置くのは前者だけと示す', () => {
+    const dir = installLarge();
+    makeUserCreatedFile(dir, 'CLAUDE.md', '# 自分の規約\n');
+    writeFile(dir, '.claude/skills/d1-actor-list/SKILL.md', '# 修正したスキル\n');
+    const result = switchInTerminal(dir, '\n');
+    assertExitCode(result, 1);
+    assert.match(result.stdout, /確認 {6}\.claude\/skills\/d1-actor-list\/SKILL\.md \(手元で変更したファイル。KARURAの版は変わらない\)/);
+    assert.match(result.stdout, /1\) 手元のファイルを残し、KARURAの新しい版があるファイルは、その版を横に置く\(例: CLAUDE\.md -> CLAUDE\.karura\.md\)\n/);
   });
 
   test('導入したときとバージョンが違えば、同じバージョンを入れるコマンドを示して止める', () => {

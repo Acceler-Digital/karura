@@ -75,9 +75,9 @@ argument-hint: "[モードID]"
 
 | キー | 中身 |
 |---|---|
-| `files[].action` | `create`(作る)/ `restore`(利用者が消したKaruraのファイルを、確認なしに作り直す)/ `overwrite`(更新する)/ `skip`(そのまま。利用者が修正したファイルでも、Karuraの版が新旧のモードで同じなら、確認せずにそのまま残る)/ `delete`(消す)/ `merge`(`.claude/settings.json`に足りない設定を足す)/ `conflict`(利用者に確認する) |
-| `files[].reason` | `conflict`のときだけ。`modified`(利用者が修正した)/ `modified-unused`(利用者が修正した、新しいモードで使わないファイル)/ `user-created`(Karuraの新しい版と同じパスにある、台帳に無い利用者のファイル。利用者が作ったファイルか、前回の確認で「残す」を選んだファイル) |
-| `files[].diff` | `conflict`のときだけ。`modified`・`modified-unused`では`-`の側がKaruraが書いた版、`+`の側が利用者の版。`user-created`では`-`の側がKaruraの新しい版、`+`の側が利用者の版。そのパスにフォルダ等のファイルでないものがあるときは空文字 |
+| `files[].action` | `create`(作る)/ `restore`(利用者が消したKaruraのファイルを、確認なしに作り直す)/ `overwrite`(更新する)/ `skip`(そのまま。利用者が修正したファイルは含まない)/ `delete`(消す)/ `merge`(`.claude/settings.json`に足りない設定を足す)/ `conflict`(利用者に確認する) |
+| `files[].reason` | `conflict`のときだけ。`modified`(利用者が修正した)/ `modified-same`(利用者が修正した、または前回の確認で「残す」を選んだファイルで、Karuraの版が新旧のモードで同じ)/ `modified-unused`(利用者が修正した、新しいモードで使わないファイル)/ `user-created`(Karuraの新しい版と同じパスにある、台帳に無い利用者のファイル。利用者が作ったファイルか、前回の確認で「残す」を選んだファイル) |
+| `files[].diff` | `conflict`のときだけ。`modified`・`modified-same`・`modified-unused`では`-`の側がKaruraが書いた版、`+`の側が利用者の版。`user-created`では`-`の側がKaruraの新しい版、`+`の側が利用者の版。そのパスにフォルダ等のファイルでないものがあるときは空文字 |
 | `artifacts.unused` | 新しいモードで使わなくなる成果物のファイル |
 | `artifacts.changed` | 新旧どちらのモードにもあり、作るスキルの中身が変わる成果物のファイル |
 | `artifacts.missing` | 新しいモードで使うが、まだ無い成果物。`path`は`<…>`を含むことがある |
@@ -91,11 +91,12 @@ argument-hint: "[モードID]"
 2. **このモードへ変えるときの案内**: `to.notice`を示す
 3. **確認の対象のファイル**: `action`が`conflict`のファイルを、`reason`ごとに次のとおりに説明する。CLIは、ここに並べたすべてのファイルについて、答えを1つだけ尋ねる(ファイルごとには選べない)ことも伝える
    - `modified`: `diff`の`-`の行と`+`の行の両方から、利用者がKaruraの版から何を変えたか(足した・消した・書き換えた)を要約する。「残す」を選ぶとKaruraの新しい版が`*.karura.*`(例: `SKILL.md`は`SKILL.karura.md`)として横に置かれ、「上書き」を選ぶと利用者の版が退避用のフォルダへ写されてから置き換わることを伝える
+   - `modified-same`: `modified`と同じく要約する。Karuraの版は新旧のモードで同じなので、「残す」なら利用者のファイルがそのまま残り(`*.karura.*`は置かれない)、「上書き」なら退避してからKaruraの版に戻ることを伝える。新しいモードの成果物の組み合わせに合うかを、利用者が見直すとよいことを添える
    - `modified-unused`: `modified`と同じく要約する。新しいモードでは使わないファイルなので、「残す」なら利用者のファイルとしてそのまま残り、「上書き」なら退避してから消えることを伝える
    - `user-created`: Karuraの新しい版と同じパスに、利用者のファイルがあることを伝え、`diff`からKaruraの版とどこが違うかを要約する。「残す」「上書き」の結果は`modified`と同じ
    - `diff`が空なら、そのパスにフォルダ等のファイルでないものがあることを伝える
    - `diff`が長いときは、見出しの単位で、どの章を変えたかにとどめる
-4. **入るスキル・外れるスキル・変わるスキル**: `files[]`のうち`.claude/skills/<スキル名>/`配下のものを、スキル名ごとにまとめる。`skip`を除いた操作で次の3つに分け、スキル名で示す。`skip`しか無いスキルは示さない
+4. **入るスキル・外れるスキル・変わるスキル**: `files[]`のうち`.claude/skills/<スキル名>/`配下のものを、スキル名ごとにまとめる。`skip`を除いた操作で次の3つに分け、スキル名で示す。`skip`と、`reason`が`modified-same`の`conflict`しか無いスキルは示さない(Karuraの版が変わらないため。3で説明する)
    - 入る: すべてが`create`か、`reason`が`user-created`の`conflict`であるスキル。`conflict`を含むなら、「上書き」を選んだときだけ、そのファイルがKaruraの版になることを添える
    - 外れる: すべてが`delete`か、`reason`が`modified-unused`の`conflict`であるスキル。`conflict`を含むなら、「残す」を選ぶとそのファイルは残り、`SKILL.md`が残ればClaude Codeはそのスキルを読み込み続けることを添える
    - 変わる: 入る・外れるのどちらでもないスキル。新しいモードでも使い、中身が新しいモードの版に変わることを伝える。`conflict`を含むなら、3と同じく確認の答えで結果が変わることを添える

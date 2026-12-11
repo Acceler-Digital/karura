@@ -55,8 +55,11 @@ export const DISCLAIMER =
 
 /** Karura のファイルへの操作(仕様書 §7.3) */
 export type FileAction = 'create' | 'restore' | 'overwrite' | 'skip' | 'delete' | 'merge' | 'conflict';
-/** 確認の対象になった理由。user-created: ケース 3 / modified: ケース 6 / modified-unused: ケース 10 */
-export type ConflictReason = 'user-created' | 'modified' | 'modified-unused';
+/**
+ * 確認の対象になった理由。user-created: ケース 3 / modified: ケース 6 / modified-same: ケース 7 と、
+ * 前回「残す」を選び、そのときから Karura の版が変わらないもの(仕様書 §7.4)/ modified-unused: ケース 10
+ */
+export type ConflictReason = 'user-created' | 'modified' | 'modified-same' | 'modified-unused';
 
 /** 確認の対象のファイルの、差分のレポート(仕様書 §7.7)の元。差分は、表示するときに作る */
 interface DiffSource {
@@ -72,11 +75,6 @@ export interface PlannedFile {
   path: string;
   action: Exclude<FileAction, 'merge'>;
   reason?: ConflictReason;
-  /**
-   * skip のうち、前回「残す」を選んだ利用者のファイルで、そのとき置いた *.karura.* がまだあり、新しいモードの版と同じもの(仕様書 §7.4)。
-   * 確認せず、前回の答えのまま、利用者のファイルを残して *.karura.* を置いておく
-   */
-  keepsUserFile?: boolean;
   /** 確認の対象のとき、差分のレポートの元 */
   diffSource?: DiffSource;
   /** 新しいモードの版。新しいモードで使わないファイル(delete・modified-unused)には無い */
@@ -85,7 +83,7 @@ export interface PlannedFile {
 
 /**
  * 前回「残す」を選んで置いた Karura の版(*.karura.*)の判定(仕様書 §7.4)。fate は、元のファイルの判定で決まる扱い。
- * kept: 置いておく / depends-on-answer: 元のファイルの確認の答えで決まる(残すなら書き直し、上書きなら消す)/ delete: 消す
+ * depends-on-answer: 元のファイルの確認の答えで決まる(残すなら置いておくか書き直し、上書きなら消す)/ delete: 消す
  */
 export interface PlannedKaruraCopy {
   path: string;
@@ -94,7 +92,7 @@ export interface PlannedKaruraCopy {
   exists: boolean;
   /** 台帳のハッシュと違う(利用者が修正した) */
   modified: boolean;
-  fate: 'kept' | 'depends-on-answer' | 'delete';
+  fate: 'depends-on-answer' | 'delete';
 }
 
 /** .claude/settings.json の判定。足りない設定だけを足す */
@@ -208,8 +206,6 @@ function readCurrentFile(targetDir: string, relativePath: string): CurrentFile {
   const content = fs.readFileSync(absolutePath);
   return { exists: true, content, hash: sha256(content) };
 }
-
-const exists = (targetDir: string, relativePath: string) => fs.lstatSync(path.join(targetDir, relativePath), { throwIfNoEntry: false }) !== undefined;
 
 const isSameContent = (current: CurrentFile, file: ComposedFile | undefined) =>
   current.content !== null && file !== undefined && current.content.equals(file.content);
@@ -347,11 +343,12 @@ export function planModeChange(
     const newFile = newFiles.get(target);
     const current = readObserved(target);
     const conflict = (reason: ConflictReason): PlannedFile => {
-      // 6・10 は今のモードで Karura が書いた版と、3 は新しいモードの版と比べる(仕様書 §7.7)
+      // 6・7・10 は今のモードで Karura が書いた版と、3 は新しいモードの版と比べる(仕様書 §7.7)。
+      // 7 は、新旧のモードで Karura の版が同じなので、今のモードの合成結果に無いときは新しいモードの版と比べる
       const [karuraFile, karuraLabel] =
         reason === 'user-created'
           ? [newFile, `${target} (${toMode}モードのKARURAの版)`]
-          : [oldFiles.get(target), `${target} (${fromMode}モードでKARURAが書いた版)`];
+          : [oldFiles.get(target) ?? (reason === 'modified-same' ? newFile : undefined), `${target} (${fromMode}モードでKARURAが書いた版)`];
       const diffSource = { karuraContent: karuraFile?.content ?? Buffer.alloc(0), karuraLabel, userContent: current.content, userLabel: `${target} (手元のファイル)` };
       return { path: target, action: 'conflict', reason, diffSource, newFile };
     };
@@ -363,14 +360,14 @@ export function planModeChange(
       else if (isSameContent(current, newFile)) files.push({ path: target, action: 'skip', newFile }); // ケース 2
       else if (current.content !== null && isUnchangedSince(manifest.files[toKaruraCopyPath(target)])) {
         // ケース 3 のうち、前回「残す」を選び、そのとき置いた *.karura.* から Karura の版が変わらないもの(仕様書 §7.4)。
-        // *.karura.* が消されていれば、利用者が取り込んだとみなし、以後は元のパスを Karura のファイルとして台帳に記録する
-        files.push({ path: target, action: 'skip', newFile, keepsUserFile: exists(targetDir, toKaruraCopyPath(target)) });
+        // Karura の版は変わらないが、利用者のファイルが Karura の版と違うので、ケース 7 と同じく確認する
+        files.push(conflict('modified-same'));
       } else files.push(conflict('user-created')); // ケース 3
     } else if (newFile) {
       if (!current.exists) files.push({ path: target, action: 'restore', newFile }); // ケース 8
       else if (isSameContent(current, newFile)) files.push({ path: target, action: 'skip', newFile }); // ケース 4
       else if (current.hash === recordedHash) files.push({ path: target, action: 'overwrite', newFile }); // ケース 5
-      else if (current.content !== null && isUnchangedSince(recordedHash)) files.push({ path: target, action: 'skip', newFile }); // ケース 7
+      else if (current.content !== null && isUnchangedSince(recordedHash)) files.push(conflict('modified-same')); // ケース 7
       else files.push(conflict('modified')); // ケース 6
     } else if (current.exists) {
       if (current.hash === recordedHash) files.push({ path: target, action: 'delete' }); // ケース 9
@@ -382,7 +379,6 @@ export function planModeChange(
   const fileOf = new Map(files.map((file) => [file.path, file]));
   const fateOf = (originalPath: string): PlannedKaruraCopy['fate'] => {
     const original = fileOf.get(originalPath);
-    if (original?.keepsUserFile) return 'kept';
     // 元のファイルが新しいモードにもある確認の対象なら、残すか上書きするかで決まる
     if (original?.action === 'conflict' && original.reason !== 'modified-unused') return 'depends-on-answer';
     return 'delete';
@@ -455,9 +451,7 @@ export function listPlannedOperations(plan: ModeChangePlan): PlannedOperation[] 
   const operations: PlannedOperation[] = plan.files.map(({ path: filePath, action, reason }) => ({ path: filePath, action, ...(reason ? { reason } : {}) }));
   // 確認の答えによって変わる *.karura.* は、元のファイルの確認に含まれるので示さない
   for (const copy of plan.karuraCopies) {
-    // 置いておく *.karura.* は、修正されていれば新しいモードの版で書き直す
-    if (copy.fate === 'kept' && copy.modified) operations.push({ path: copy.path, action: 'overwrite' });
-    else if (copy.fate === 'delete' && copy.exists) operations.push({ path: copy.path, action: 'delete' });
+    if (copy.fate === 'delete' && copy.exists) operations.push({ path: copy.path, action: 'delete' });
   }
   if (plan.settings) operations.push({ path: SETTINGS_FILE, action: plan.settings.action });
   return operations.sort((a, b) => compareCodePoints(a.path, b.path));
@@ -568,18 +562,23 @@ function buildOperations(plan: ModeChangePlan, answers: ModeChangeAnswers): Oper
     else write(copyPath, newFile);
     operations.karuraCopies.push({ path: copyPath, originalPath });
   };
+  // 前回「残す」を選んで置いた *.karura.* が、導入先にまだある元のファイル
+  const pendingCopies = new Set(plan.karuraCopies.filter((copy) => copy.exists).map((copy) => copy.originalPath));
   for (const file of plan.files) {
     const { newFile } = file;
     if (file.action === 'delete') {
       operations.deletes.push(file.path);
-    } else if (file.keepsUserFile) {
-      keepUserFile(file.path, newFile!);
     } else if (file.action !== 'conflict') {
       if (file.action === 'skip') operations.manifestFiles[file.path] = sha256(newFile!.content);
       else write(file.path, newFile!);
     } else if (newFile) {
-      // ケース 3・6: 残すなら Karura の版を横に置き、上書きするなら利用者のファイルを退避してから書く
-      if (answers.conflicts === 'keep') {
+      // ケース 3・6・7: 残すなら Karura の版を横に置き、上書きするなら利用者のファイルを退避してから書く
+      if (answers.conflicts === 'keep' && file.reason === 'modified-same') {
+        // Karura の版は変わらないので、*.karura.* を新しく置かない。前回置いた *.karura.* があれば、そのまま置いておく。
+        // 無ければ、台帳には Karura の版のハッシュを記録し、以後のモード変更でも修正したファイルと判定できるようにする(仕様書 §7.4)
+        if (pendingCopies.has(file.path)) keepUserFile(file.path, newFile);
+        else operations.manifestFiles[file.path] = sha256(newFile.content);
+      } else if (answers.conflicts === 'keep') {
         keepUserFile(file.path, newFile);
       } else {
         operations.backups.push(file.path);
@@ -594,7 +593,7 @@ function buildOperations(plan: ModeChangePlan, answers: ModeChangeAnswers): Oper
   for (const copy of plan.karuraCopies) {
     if (!copy.exists) continue;
     if (copy.modified) operations.backups.push(copy.path);
-    const kept = copy.fate === 'kept' || (copy.fate === 'depends-on-answer' && answers.conflicts === 'keep');
+    const kept = copy.fate === 'depends-on-answer' && answers.conflicts === 'keep';
     if (!kept) operations.deletes.push(copy.path);
   }
   const { settings } = plan;

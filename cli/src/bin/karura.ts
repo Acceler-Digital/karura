@@ -218,6 +218,7 @@ const OPERATION_LABELS: readonly [action: FileAction, label: string][] = [
 function describeConflict(reason: ConflictReason | undefined, to: ModeDefinition): string {
   if (reason === 'user-created') return '手元で作ったファイル';
   if (reason === 'modified-unused') return `手元で変更したファイル。${to.label}では使わない`;
+  if (reason === 'modified-same') return '手元で変更したファイル。KARURAの版は変わらない';
   return '手元で変更したファイル';
 }
 
@@ -251,22 +252,31 @@ function printModePlan(plan: ModeChangePlan, reportPath: string | null): void {
 function conflictChoices(plan: ModeChangePlan, stamp: string): Choice<ConflictResolution>[] {
   const conflicts = conflictsOf(plan);
   // 新しいモードにもあり、残すと横に Karura の版を置くもの(ケース 3・6)
-  const replaced = conflicts.find((file) => file.reason !== 'modified-unused');
+  const copied = conflicts.find((file) => file.reason === 'user-created' || file.reason === 'modified');
+  // 新しいモードにもあり、Karura の版が変わらないので、残すならそのまま残すもの(ケース 7)
+  const hasSame = conflicts.some((file) => file.reason === 'modified-same');
   const hasUnused = conflicts.some((file) => file.reason === 'modified-unused');
   const label = plan.to.label;
-  const example = replaced ? path.posix.basename(replaced.path) : '';
-  const saveCopies = `KARURAの新しい版を横に置く(例: ${example} -> ${toKaruraCopyPath(example)})`;
   const savedTo = `(手元のファイルは${backupDirOf(stamp)}に退避する)`;
+  let keepReplaced: string | null = null;
+  if (copied) {
+    const example = path.posix.basename(copied.path);
+    const target = hasSame ? 'KARURAの新しい版があるファイルは、その版' : 'KARURAの新しい版';
+    keepReplaced = `手元のファイルを残し、${target}を横に置く(例: ${example} -> ${toKaruraCopyPath(example)})`;
+  } else if (hasSame) {
+    keepReplaced = '手元のファイルを、そのまま残す';
+  }
   let keep: string;
   let overwrite: string;
   if (!hasUnused) {
-    keep = `手元のファイルを残し、${saveCopies}`;
+    keep = keepReplaced!;
     overwrite = `手元のファイルをKARURAの版で置き換える${savedTo}`;
-  } else if (!replaced) {
+  } else if (!keepReplaced) {
     keep = `${label}で使わない手元のファイルを、そのまま残す`;
     overwrite = `${label}で使わない手元のファイルを削除する${savedTo}`;
   } else {
-    keep = `手元のファイルを残し、${saveCopies}。${label}で使わないファイルは、そのまま残す`;
+    // 残すと、使わないファイルもそのまま残る。横に置くものが無ければ、まとめて「そのまま残す」と言える
+    keep = copied ? `${keepReplaced}。${label}で使わないファイルは、そのまま残す` : keepReplaced;
     overwrite = `手元のファイルをKARURAの版で置き換え、${label}で使わないファイルは削除する${savedTo}`;
   }
   return [{ value: 'keep', label: keep }, { value: 'overwrite', label: overwrite }, CANCEL_CHOICE];
