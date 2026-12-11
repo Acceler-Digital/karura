@@ -1,0 +1,24 @@
+{
+  "base": "large",
+  "default": "large",
+  "modes": [
+    {
+      "id": "large",
+      "label": "大規模開発",
+      "description": "大規模なエンタープライズ開発向け。成果物を一式すべて使います。",
+      "notice": "小さいモードから移ってきた場合は、ビジネス要件定義書(/d1-business-requirement-document)から順に、成果物を作り直すことをお勧めします。"
+    },
+    {
+      "id": "medium",
+      "label": "中小規模開発",
+      "description": "中小規模の開発向け。成果物を絞って使います。",
+      "notice": "PoCから移ってきた場合は、ビジネス要件定義書(/d1-business-requirement-document)から順に、成果物を作り直すことをお勧めします。"
+    },
+    {
+      "id": "poc",
+      "label": "PoC",
+      "description": "概念実証(PoC)向け。アイデアを確かめるための、最小限の成果物を使います。",
+      "notice": "PoCでは最小限の成果物だけを使います。移さなかった成果物はプロジェクトに残りますが、PoCのスキルはそれらを使いません。"
+    }
+  ]
+}

@@ -72,3 +72,19 @@ export function createDecorator(stream: TerminalStream = process.stdout, options
     command: style('\x1b[36m', '\x1b[39m'),
   };
 }
+
+// 端末で 2 文字分の幅を取る文字(日本語の文字・全角の記号 等)か
+const isWideCharacter = (codePoint: number) =>
+  (codePoint >= 0x1100 && codePoint <= 0x115f) ||
+  (codePoint >= 0x2e80 && codePoint <= 0xa4cf) ||
+  (codePoint >= 0xac00 && codePoint <= 0xd7a3) ||
+  (codePoint >= 0xf900 && codePoint <= 0xfaff) ||
+  (codePoint >= 0xfe30 && codePoint <= 0xfe4f) ||
+  (codePoint >= 0xff00 && codePoint <= 0xff60) ||
+  (codePoint >= 0xffe0 && codePoint <= 0xffe6);
+
+/** 端末での表示の幅(半角の文字数)。日本語の文字は 2 文字分として数える */
+export const displayWidth = (text: string) => [...text].reduce((width, character) => width + (isWideCharacter(character.codePointAt(0)!) ? 2 : 1), 0);
+
+/** 表示の幅が width になるまで、末尾に空白を足す。padEnd と違い、日本語の文字を 2 文字分として数える */
+export const padEndToWidth = (text: string, width: number) => text + ' '.repeat(Math.max(0, width - displayWidth(text)));

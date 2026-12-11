@@ -445,8 +445,13 @@ def read_lines(path):
     return io.open(path, encoding='utf-8').read().split('\n')
 
 
+def write_text(path, text):
+    # Windowsでも改行をCRLFに変えずにLFのまま書く(リポジトリの.gitattributesのとおり)
+    io.open(path, 'w', encoding='utf-8', newline='\n').write(text)
+
+
 def write_lines(path, lines):
-    io.open(path, 'w', encoding='utf-8').write('\n'.join(lines))
+    write_text(path, '\n'.join(lines))
 
 
 class Repo:
@@ -751,7 +756,7 @@ def fix_file(repo, path, rel):
     fixed, changes = fix_text(src)
     rewrites = []
     if changes:
-        io.open(path, 'w', encoding='utf-8').write(fixed)
+        write_text(path, fixed)
         repo.set_slugs(rel, fixed.split('\n'))
         mapping = anchor_changes(src.split('\n'), fixed.split('\n'))
         if mapping:

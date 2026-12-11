@@ -1,0 +1,7 @@
+# テキストファイルの改行を、どのOSでもLFにそろえる。
+# KARURAは、導入したファイルを、導入したときのハッシュ(.karura/manifest.json)と比べて、利用者が修正したかを判定する。
+# Windowsでcore.autocrlf=trueのままcloneしても改行がCRLFにならず、修正していないファイルが「修正した」と判定されないようにするため
+* text=auto eol=lf
+# Windowsのバッチファイルは、改行がCRLFでないと正しく動かないことがあるため、CRLFにする
+*.bat text eol=crlf
+*.cmd text eol=crlf

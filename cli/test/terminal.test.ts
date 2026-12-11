@@ -1,7 +1,7 @@
 // 端末の機能を調べ、出力を飾る処理(cli/src/lib/terminal.ts)のテスト
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { canDrawSymbols, createDecorator, detectColorMode } from '../src/lib/terminal.ts';
+import { canDrawSymbols, createDecorator, detectColorMode, displayWidth, padEndToWidth } from '../src/lib/terminal.ts';
 
 test('記号は、崩さずに表示できる端末でだけ使う', () => {
   assert.equal(canDrawSymbols({ platform: 'darwin', env: { TERM: 'xterm-256color', LANG: 'ja_JP.UTF-8' } }), true);
@@ -40,4 +40,14 @@ test('端末に合わせて、絵文字と色で出力を飾る', () => {
   const legacyConsole = createDecorator({ isTTY: true, getColorDepth: () => 24 }, { platform: 'win32', env: {} });
   assert.equal(legacyConsole.emoji('\u{1F389}'), '');
   assert.equal(legacyConsole.bold('text'), '\x1b[1mtext\x1b[22m');
+});
+
+test('表示の幅は、日本語の文字を 2 文字分として数え、そろえるときもその幅で空白を足す', () => {
+  assert.equal(displayWidth('create'), 6);
+  assert.equal(displayWidth('作成'), 4);
+  assert.equal(displayWidth('PoC(poc)'), 8);
+  assert.equal(padEndToWidth('作成', 10), '作成      ');
+  assert.equal(padEndToWidth('create', 10), 'create    ');
+  // 幅を超えていれば、そのまま返す
+  assert.equal(padEndToWidth('変更なしの操作', 10), '変更なしの操作');
 });

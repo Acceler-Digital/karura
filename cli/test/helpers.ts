@@ -14,6 +14,8 @@ const KARURA_BIN = path.join(PACKAGE_ROOT, 'cli', 'dist', 'bin', 'karura.js');
 export const TAGLINE = /Enterprise AI-Driven Development Framework/;
 // 導入先にもともとある、KARURA のものと内容の違う CLAUDE.md
 export const OWN_CLAUDE_MD = '# 既存の規約\n';
+// 確認でキャンセルしたときの表示
+export const CANCELED = /キャンセルしました。何も変更していません。/;
 
 // Windows ではシンボリックリンクの作成やファイルの権限の扱いが異なるため対象外にする
 export const skipOnWindows = { skip: process.platform === 'win32' };

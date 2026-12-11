@@ -78,8 +78,8 @@ describe('導入', () => {
     const dir = makeTempDir();
     const result = runKarura('init', dir, '--dry-run');
     assertExitCode(result, 0);
-    assert.match(result.stdout, /create +CLAUDE\.md/);
-    assert.match(result.stdout, /Dry run: nothing was written/);
+    assert.match(result.stdout, /作成 +CLAUDE\.md/);
+    assert.match(result.stdout, /ドライランのため、何も書き込んでいません: /);
     assert.deepEqual(fs.readdirSync(dir), []);
   });
 
@@ -96,7 +96,7 @@ describe('導入', () => {
     // 引数で指定したとき・カレントディレクトリがホームフォルダのとき
     for (const result of [runKaruraWith({ env }, 'init', homeDir), runKaruraWith({ env, cwd: homeDir }, 'init')]) {
       assertExitCode(result, 1);
-      assert.match(result.stderr, /cannot be installed into your home directory/);
+      assert.match(result.stderr, /ホームフォルダにはKARURAを導入できません/);
     }
     assert.deepEqual(fs.readdirSync(homeDir), []);
   });
@@ -107,8 +107,8 @@ describe('内容の違う既存のファイル', () => {
     const dir = makeProject({ 'CLAUDE.md': OWN_CLAUDE_MD });
     const result = runKarura('init', dir);
     assertExitCode(result, 1);
-    assert.match(result.stderr, /CLAUDE\.md \(differs from the existing file\)/);
-    assert.match(result.stderr, /run again with --force/);
+    assert.match(result.stderr, /CLAUDE\.md \(既存のファイルと内容が違います\)/);
+    assert.match(result.stderr, /--forceを付けてもう一度実行してください/);
     assert.equal(readText(dir, 'CLAUDE.md'), OWN_CLAUDE_MD);
     assert.deepEqual(fs.readdirSync(dir), ['CLAUDE.md']);
   });
@@ -116,14 +116,14 @@ describe('内容の違う既存のファイル', () => {
   test('--dry-run でもあれば、終了コード 1 を返す', () => {
     const result = runKarura('init', makeProject({ 'CLAUDE.md': OWN_CLAUDE_MD }), '--dry-run');
     assertExitCode(result, 1);
-    assert.match(result.stdout, /conflict +CLAUDE\.md/);
+    assert.match(result.stdout, /衝突 +CLAUDE\.md/);
   });
 
   test('--force を付けると上書きする', () => {
     const dir = makeProject({ 'CLAUDE.md': OWN_CLAUDE_MD });
     const result = runKarura('init', dir, '--force');
     assertExitCode(result, 0);
-    assert.match(result.stdout, /overwritten +CLAUDE\.md/);
+    assert.match(result.stdout, /上書き +CLAUDE\.md/);
     assert.ok(isKaruraFile(dir, 'CLAUDE.md'));
   });
 
@@ -141,8 +141,8 @@ describe('書き込めない場所があると、--force を付けても止ま�
     fs.mkdirSync(path.join(dir, 'CLAUDE.md'));
     const result = runKarura('init', dir, '--force');
     assertExitCode(result, 1);
-    assert.match(result.stderr, /CLAUDE\.md \(not a regular file\)/);
-    assert.match(result.stderr, /cannot be written even with --force/);
+    assert.match(result.stderr, /CLAUDE\.md \(通常のファイルではありません\)/);
+    assert.match(result.stderr, /--forceを付けても書き込めないファイルがあります/);
   });
 
   test('シンボリックリンクのファイルは、たどらない', skipOnWindows, () => {
@@ -152,7 +152,7 @@ describe('書き込めない場所があると、--force を付けても止ま�
     for (const extraArgs of [[], ['--force']]) {
       const result = runKarura('init', dir, ...extraArgs);
       assertExitCode(result, 1);
-      assert.match(result.stderr, /\.karura\/manifest\.json \(\.karura\/manifest\.json is a symbolic link\)/);
+      assert.match(result.stderr, /\.karura\/manifest\.json \(\.karura\/manifest\.jsonは、シンボリックリンクです\)/);
     }
     assert.equal(fs.readFileSync(outsideFile, 'utf8'), IMPORTANT_TEXT);
     assert.deepEqual(fs.readdirSync(dir), ['.karura']);
@@ -165,7 +165,7 @@ describe('書き込めない場所があると、--force を付けても止ま�
     fs.symlinkSync(outsideDir, path.join(dir, 'scripts'));
     const result = runKarura('init', dir);
     assertExitCode(result, 1);
-    assert.match(result.stderr, /scripts\/check-markers\.sh \(scripts is a symbolic link\)/);
+    assert.match(result.stderr, /scripts\/check-markers\.sh \(scriptsは、シンボリックリンクです\)/);
     assert.deepEqual(fs.readdirSync(outsideDir), []);
     assert.deepEqual(fs.readdirSync(dir), ['scripts']);
   });
@@ -175,7 +175,7 @@ describe('書き込めない場所があると、--force を付けても止ま�
     fs.linkSync(outsideFile, path.join(dir, 'CLAUDE.md'));
     const result = runKarura('init', dir, '--force');
     assertExitCode(result, 1);
-    assert.match(result.stderr, /CLAUDE\.md \(hard-linked to another file\)/);
+    assert.match(result.stderr, /CLAUDE\.md \(ほかのファイルとハードリンクしています\)/);
     assert.equal(fs.readFileSync(outsideFile, 'utf8'), IMPORTANT_TEXT);
   });
 
@@ -183,7 +183,7 @@ describe('書き込めない場所があると、--force を付けても止ま�
     const dir = makeProject({ scripts: 'not a directory\n' });
     const result = runKarura('init', dir, '--force');
     assertExitCode(result, 1);
-    assert.match(result.stderr, /scripts\/check-markers\.sh \(scripts is not a directory\)/);
+    assert.match(result.stderr, /scripts\/check-markers\.sh \(scriptsは、フォルダではありません\)/);
     assert.deepEqual(fs.readdirSync(dir), ['scripts']);
   });
 
@@ -194,7 +194,7 @@ describe('書き込めない場所があると、--force を付けても止ま�
     try {
       const result = runKarura('init', dir);
       assertExitCode(result, 1);
-      assert.match(result.stderr, /scripts\/check-markers\.sh \(no write permission for scripts\)/);
+      assert.match(result.stderr, /scripts\/check-markers\.sh \(scriptsに書き込む権限がありません\)/);
       assert.deepEqual(fs.readdirSync(dir), ['scripts']);
     } finally {
       fs.chmodSync(readOnlyDir, 0o755);
@@ -226,7 +226,7 @@ describe('既存の settings.json', () => {
     const dir = makeProject({ [SETTINGS_FILE]: JSON.stringify(existingSettings) });
     const result = runKarura('init', dir);
     assertExitCode(result, 0);
-    assert.match(result.stdout, /merged +\.claude\/settings\.json/);
+    assert.match(result.stdout, /追記 +\.claude\/settings\.json/);
     assert.deepEqual(readSettings(dir), addMissing(existingSettings, KARURA_SETTINGS));
   });
 
@@ -242,7 +242,7 @@ describe('既存の settings.json', () => {
     for (const extraArgs of [[], ['--force']]) {
       const result = runKarura('init', dir, ...extraArgs);
       assertExitCode(result, 1);
-      assert.match(result.stderr, /settings\.json \(not valid JSON\)/);
+      assert.match(result.stderr, /settings\.json \(JSONとして読めません\)/);
     }
     assert.equal(readText(dir, SETTINGS_FILE), '{ invalid');
   });
