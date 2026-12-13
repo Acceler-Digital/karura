@@ -171,6 +171,15 @@ describe('書き込めない場所があると、--force を付けても止ま�
     assert.deepEqual(fs.readdirSync(dir), ['scripts']);
   });
 
+  test('導入記録の位置にフォルダがあれば、導入記録として読まない', () => {
+    const dir = makeTempDir();
+    fs.mkdirSync(path.join(dir, MANIFEST_FILE), { recursive: true });
+    const result = runKarura('init', dir, '--force');
+    assertExitCode(result, 1);
+    assert.match(result.stderr, /\.karura\/manifest\.json \(通常のファイルではありません\)/);
+    assert.deepEqual(fs.readdirSync(dir), ['.karura']);
+  });
+
   test('ハードリンクのファイルには、書き込まない', () => {
     const { dir, outsideFile } = makeProjectNextToImportantFile();
     fs.linkSync(outsideFile, path.join(dir, 'CLAUDE.md'));

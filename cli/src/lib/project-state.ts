@@ -39,11 +39,28 @@ export function isInstalled(targetDir: string): boolean {
 const brokenManifest = (reason: string) =>
   new KaruraError(`${MANIFEST_FILE}が壊れています: ${reason}`, ['導入したときのモードで入れ直すには、次を実行してください: karura init --mode <mode-id>']);
 
+// 導入記録の位置にあるものを読めないときのエラー。理由の書き方は、init の書き込めないファイルの一覧にそろえる
+const unreadableManifest = (reason: string) =>
+  new KaruraError(`${MANIFEST_FILE}を読めません:`, [`  ${MANIFEST_FILE} (${reason})`, '直すか削除してから、もう一度実行してください。']);
+
+// 導入記録の中身を読む。シンボリックリンクはたどらない。たどると、導入先の外のファイルを導入記録として読んでしまうため
+function readManifestText(targetDir: string): string {
+  for (const relativePath of [path.posix.dirname(MANIFEST_FILE), MANIFEST_FILE]) {
+    if (fs.lstatSync(path.join(targetDir, relativePath), { throwIfNoEntry: false })?.isSymbolicLink()) {
+      throw unreadableManifest(`${relativePath}は、シンボリックリンクです`);
+    }
+  }
+  const manifestPath = path.join(targetDir, MANIFEST_FILE);
+  if (!fs.statSync(manifestPath).isFile()) throw unreadableManifest('通常のファイルではありません');
+  return fs.readFileSync(manifestPath, 'utf8');
+}
+
 // 導入記録を JSON として読む。読めなければ KaruraError を投げる
 function readManifestJson(targetDir: string): Record<string, unknown> {
+  const text = readManifestText(targetDir);
   let value: unknown;
   try {
-    value = parseJsonText(fs.readFileSync(path.join(targetDir, MANIFEST_FILE), 'utf8'));
+    value = parseJsonText(text);
   } catch (error) {
     if (error instanceof SyntaxError) throw brokenManifest('JSONとして読めません。');
     throw error;
