@@ -4,21 +4,21 @@
   "modes": [
     {
       "id": "large",
-      "label": "大規模開発",
-      "description": "大規模なエンタープライズ開発向け。成果物を一式すべて使います。",
-      "notice": "小さいモードから移ってきた場合は、ビジネス要件定義書(/d1-business-requirement-document)から順に、成果物を作り直すことをお勧めします。"
+      "label": "Large-scale development",
+      "description": "For large enterprise development. Uses the full set of artifacts.",
+      "notice": "If you are moving from a smaller mode, we recommend recreating your artifacts in order, starting with the business requirements document (/d1-business-requirement-document)."
     },
     {
       "id": "medium",
-      "label": "中小規模開発",
-      "description": "中小規模の開発向け。成果物を絞って使います。",
-      "notice": "PoCから移ってきた場合は、ビジネス要件定義書(/d1-business-requirement-document)から順に、成果物を作り直すことをお勧めします。"
+      "label": "Small/medium-scale development",
+      "description": "For small and medium-scale development. Uses a reduced set of artifacts.",
+      "notice": "If you are moving from PoC, we recommend recreating your artifacts in order, starting with the business requirements document (/d1-business-requirement-document)."
     },
     {
       "id": "poc",
       "label": "PoC",
-      "description": "概念実証(PoC)向け。アイデアを確かめるための、最小限の成果物を使います。",
-      "notice": "PoCでは最小限の成果物だけを使います。移さなかった成果物はプロジェクトに残りますが、PoCのスキルはそれらを使いません。"
+      "description": "For proofs of concept (PoC). Uses the minimum set of artifacts needed to test an idea.",
+      "notice": "PoC uses only the minimum set of artifacts. Artifacts that you do not move stay in your project, but the PoC skills do not use them."
     }
   ]
 }

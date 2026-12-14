@@ -177,20 +177,20 @@ describe('合成の失敗', () => {
     );
     const source = 'module/poc/CLAUDE.md.patch';
     assert.deepEqual(failures, [
-      `${source}:7: 操作「rename」はありません(replace, remove, append, insert-before, insert-after, frontmatterのどれかを使ってください)`,
-      `${source}:8: 操作の行は、<!-- karura:<操作> "<対象>" -->の形にしてください`,
-      `${source}:1: replace "## ない見出し": 見出しが見つかりません(CLAUDE.md)`,
-      `${source}:3: replace "### 手順": 当てはまる見出しが複数あります(親の見出しから指定してください。例: "## A > ### B")(CLAUDE.md)`,
-      `${source}:5: replace "## コードの中の見出し": 見出しが見つかりません(CLAUDE.md)`,
-      `${source}:9: remove "## 2. 表": removeには、本文を書けません(CLAUDE.md)`,
-      `${source}:11: insert-after "## 3. 手順": 見出し「## 1. 書式」は、すでにあります(CLAUDE.md)`,
-      `${source}:13: frontmatter "name": ファイルに、frontmatterがありません(CLAUDE.md)`,
+      `${source}:7: Unknown operation "rename" (use one of: replace, remove, append, insert-before, insert-after, frontmatter)`,
+      `${source}:8: An operation line must have the form <!-- karura:<operation> "<target>" -->`,
+      `${source}:1: replace "## ない見出し": Heading not found (CLAUDE.md)`,
+      `${source}:3: replace "### 手順": More than one heading matches (specify it from a parent heading, e.g. "## A > ### B") (CLAUDE.md)`,
+      `${source}:5: replace "## コードの中の見出し": Heading not found (CLAUDE.md)`,
+      `${source}:9: remove "## 2. 表": remove cannot have a body (CLAUDE.md)`,
+      `${source}:11: insert-after "## 3. 手順": The heading "## 1. 書式" already exists (CLAUDE.md)`,
+      `${source}:13: frontmatter "name": The file has no frontmatter (CLAUDE.md)`,
     ]);
   });
 
   test('frontmatter の本文のキーが対象と違うと失敗する', () => {
     const root = makeFixturePackage({ 'module/poc/claude/skills/skill-a/SKILL.md.patch': '<!-- karura:frontmatter "description" -->\nname: x\n' });
-    assert.match(composeFailures(root).join('\n'), /frontmatter "description": 本文は「description: <値>」の形にしてください/);
+    assert.match(composeFailures(root).join('\n'), /frontmatter "description": The body must have the form "description: <value>"/);
   });
 
   test('部品の置き方の誤り', () => {
@@ -203,51 +203,51 @@ describe('合成の失敗', () => {
       'module/poc/missing.md.patch': '<!-- karura:remove "# x" -->\n',
     });
     assert.deepEqual(composeFailures(root), [
-      'module/poc/.claude/: 部品には、.claudeという名前のフォルダを置けません。かわりにclaude/を使ってください',
-      'module/poc/CLAUDE.md: 部品には、CLAUDE.mdという名前のファイルを置けません。CLAUDE.mdを変えるときは、CLAUDE.md.patchを使ってください',
-      'module/poc/claude/skills/skill-a/template.md: .claude/skills/skill-a/template.mdに、置き換えとパッチの両方があります',
-      'module/poc/claude/skills/skill-b/template.md: .claude/skills/skill-b/template.mdは、モード「poc」で使わないスキルskill-bのファイルです',
-      'module/poc/missing.md.patch: missing.mdは、ベースのファイルにありません',
+      'module/poc/.claude/: Parts cannot contain a folder named .claude. Use claude/ instead',
+      'module/poc/CLAUDE.md: Parts cannot contain a file named CLAUDE.md. To change CLAUDE.md, use CLAUDE.md.patch',
+      'module/poc/claude/skills/skill-a/template.md: .claude/skills/skill-a/template.md has both a replacement and a patch',
+      'module/poc/claude/skills/skill-b/template.md: .claude/skills/skill-b/template.md is a file of the skill skill-b, which the poc mode does not use',
+      'module/poc/missing.md.patch: missing.md is not in the base files',
     ]);
   });
 
   test('置き換え・パッチで artifacts-ja を変えると失敗する', () => {
     const replaced = makeFixturePackage({ 'module/poc/claude/skills/skill-d/SKILL.md': makeSkillMd({ artifacts: ['成果物D2'], outputs: ['docs/d.md'] }) });
-    assert.match(composeFailures(replaced).join('\n'), /\.claude\/skills\/skill-d\/SKILL\.mdのartifacts-jaは変えられません/);
+    assert.match(composeFailures(replaced).join('\n'), /The artifacts-ja of \.claude\/skills\/skill-d\/SKILL\.md cannot be changed/);
     const patched = makeFixturePackage({ 'module/poc/claude/skills/skill-d/SKILL.md.patch': '<!-- karura:frontmatter "artifacts-ja" -->\nartifacts-ja:\n  - 成果物D2\n' });
-    assert.match(composeFailures(patched).join('\n'), /\.claude\/skills\/skill-d\/SKILL\.mdのartifacts-jaは変えられません/);
+    assert.match(composeFailures(patched).join('\n'), /The artifacts-ja of \.claude\/skills\/skill-d\/SKILL\.md cannot be changed/);
   });
 
   test('成果物フローとスキルの食い違い', () => {
     // 2 つのスキルの artifacts-ja に同じ成果物名がある
     assert.match(
       composeFailures(makeFixturePackage({ '.claude/skills/skill-x/SKILL.md': makeSkillMd({ artifacts: ['成果物A'] }) }), 'large').join('\n'),
-      /\.claude\/skills\/skill-x\/SKILL\.md: artifacts-jaの成果物「成果物A」は、スキルskill-aにもあります/,
+      /\.claude\/skills\/skill-x\/SKILL\.md: The artifact "成果物A" in artifacts-ja is also in the skill skill-a/,
     );
     // ベースのスキルが、ベースの成果物フローに無い
     assert.match(
       composeFailures(makeFixturePackage({ '.claude/skills/skill-x/SKILL.md': makeSkillMd({ artifacts: ['成果物X'] }) }), 'large').join('\n'),
-      /skill-x\/SKILL\.md: artifacts-jaの成果物\(成果物X\)が、どれも成果物フロー.+にありません/,
+      /skill-x\/SKILL\.md: None of the artifacts in artifacts-ja \(成果物X\) are in the artifact flow /,
     );
     // モードで足したスキルが、そのモードの成果物フローに無い
     assert.match(
       composeFailures(makeFixturePackage({ 'module/poc/claude/skills/skill-e/SKILL.md': makeSkillMd({ artifacts: ['成果物E'] }) })).join('\n'),
-      /module\/poc\/claude\/skills\/skill-e\/SKILL\.md: artifacts-jaの成果物\(成果物E\)が、どれも成果物フロー.+にありません/,
+      /module\/poc\/claude\/skills\/skill-e\/SKILL\.md: None of the artifacts in artifacts-ja \(成果物E\) are in the artifact flow /,
     );
     // 成果物フローを読めない
     assert.match(
       composeFailures(makeFixturePackage({ 'module/poc/docs/D0.project-management/artifact-flow.drawio.svg': '<svg/>' })).join('\n'),
-      /module\/poc\/docs\/D0\.project-management\/artifact-flow\.drawio\.svg: 成果物フローを読めません/,
+      /module\/poc\/docs\/D0\.project-management\/artifact-flow\.drawio\.svg: Cannot read the artifact flow/,
     );
   });
 
   test('モードの一覧と部品のフォルダの誤り', () => {
-    assert.match(composeFailures(makeFixturePackage(), 'unknown').join('\n'), /モード「unknown」が、一覧にありません/);
-    assert.match(composeFailures(makeFixturePackage({ 'module/large/notes.md': '# メモ\n' })).join('\n'), /ベースのモード「large」は、部品を持てません/);
+    assert.match(composeFailures(makeFixturePackage(), 'unknown').join('\n'), /The unknown mode is not in the list/);
+    assert.match(composeFailures(makeFixturePackage({ 'module/large/notes.md': '# メモ\n' })).join('\n'), /The base mode \(large\) cannot have parts/);
     const brokenModes = makeFixturePackage({ 'module/modes.json': JSON.stringify({ base: 'large', default: 'x', modes: [{ id: 'large', label: 'L', description: 'd', notice: 'n' }] }) });
-    assert.match(composeFailures(brokenModes, 'large').join('\n'), /"default"は、モードID\(large\)のどれかにしてください/);
+    assert.match(composeFailures(brokenModes, 'large').join('\n'), /"default" must be one of the mode IDs \(large\)/);
     const unknownBase = makeFixturePackage({ 'module/modes.json': JSON.stringify({ base: 'x', default: 'large', modes: [{ id: 'large', label: 'L', description: 'd', notice: 'n' }] }) });
-    assert.match(composeFailures(unknownBase, 'large').join('\n'), /"base"は、モードID\(large\)のどれかにしてください/);
+    assert.match(composeFailures(unknownBase, 'large').join('\n'), /"base" must be one of the mode IDs \(large\)/);
   });
 
   test('部品のフォルダが無いモードは、失敗にせず、ベースと同じファイルにする', () => {
@@ -272,12 +272,12 @@ describe('合成の失敗', () => {
       'package.json': JSON.stringify({ version: '0.0.0', files: ['module', '.claude', 'CLAUDE.md', 'scripts/check.sh', 'docs/D0.project-management/artifact-flow.drawio.svg'] }),
     });
     assert.deepEqual(composeFailures(root), [
-      'module/poc/claude/skills/tool/notes.txt: .claude/skills/tool/notes.txtに、置き換えとパッチの両方があります',
-      'module/poc/claude/skills/skill-a/template.md.patch:1: パッチに、操作の行がありません',
-      'module/poc/claude/skills/skill-b/SKILL.md.patch: .claude/skills/skill-b/SKILL.mdは、モード「poc」で使わないスキルskill-bのファイルです',
-      'module/poc/claude/skills/tool/notes.txt.patch: .claude/skills/tool/notes.txtは、Markdownのファイルではありません。変えるときは、置き換えを使ってください',
-      'module/poc/CLAUDE.md.patch:1: 最初の操作の行より前に、文字があります',
-      'module/poc/scripts/check.sh.patch: scripts/check.shは、Markdownのファイルではありません。変えるときは、置き換えを使ってください',
+      'module/poc/claude/skills/tool/notes.txt: .claude/skills/tool/notes.txt has both a replacement and a patch',
+      'module/poc/claude/skills/skill-a/template.md.patch:1: The patch has no operation lines',
+      'module/poc/claude/skills/skill-b/SKILL.md.patch: .claude/skills/skill-b/SKILL.md is a file of the skill skill-b, which the poc mode does not use',
+      'module/poc/claude/skills/tool/notes.txt.patch: .claude/skills/tool/notes.txt is not a Markdown file. To change it, use a replacement',
+      'module/poc/CLAUDE.md.patch:1: There is text before the first operation line',
+      'module/poc/scripts/check.sh.patch: scripts/check.sh is not a Markdown file. To change it, use a replacement',
     ]);
   });
 

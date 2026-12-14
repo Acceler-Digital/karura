@@ -137,10 +137,10 @@ export function findUnwritableReason(targetDir: string, relativePath: string): s
     if (!stat) return null;
     const displayPath = toDisplayPath(targetDir, currentPath);
     const isLastSegment = index === segments.length - 1;
-    if (stat.isSymbolicLink()) return `${displayPath}は、シンボリックリンクです`;
-    if (!isLastSegment && !stat.isDirectory()) return `${displayPath}は、フォルダではありません`;
-    if (isLastSegment && !stat.isFile()) return '通常のファイルではありません';
-    if (isLastSegment && stat.nlink > 1) return 'ほかのファイルとハードリンクしています';
+    if (stat.isSymbolicLink()) return `${displayPath} is a symbolic link`;
+    if (!isLastSegment && !stat.isDirectory()) return `${displayPath} is not a directory`;
+    if (isLastSegment && !stat.isFile()) return 'not a regular file';
+    if (isLastSegment && stat.nlink > 1) return 'hard-linked to another file';
   }
   return null;
 }
@@ -162,7 +162,7 @@ export function findWritePermissionReason(targetDir: string, absolutePath: strin
     fs.accessSync(checkedPath, fs.constants.W_OK);
     return null;
   } catch {
-    return `${toDisplayPath(targetDir, checkedPath)}に書き込む権限がありません`;
+    return `no write permission for ${toDisplayPath(targetDir, checkedPath)}`;
   }
 }
 
@@ -193,7 +193,7 @@ type SettingsMerge = Pick<WritableStep, 'action' | 'content'> | Pick<ConflictSte
 
 function planSettingsMerge(karuraContent: Buffer, destPath: string): SettingsMerge {
   // 利用者の deny 設定などを失わないよう、JSON として読めなければ --force を付けても上書きしない
-  return mergeSettings(karuraContent, fs.readFileSync(destPath)) ?? { action: 'conflict', reason: 'JSONとして読めません', forceable: false };
+  return mergeSettings(karuraContent, fs.readFileSync(destPath)) ?? { action: 'conflict', reason: 'not valid JSON', forceable: false };
 }
 
 // 書き込み先がまだ無ければ作り、同じ内容なら何もせず、違えば書き直す
@@ -227,7 +227,7 @@ function planFile(file: ComposedFile, targetDir: string, { force, keepExisting }
     // 上書きになるのは、既存のファイルと内容が違うとき。force でなければ、利用者のファイルを書き換えない
     if (write.action !== 'overwrite' || force) return write;
     if (keepExisting) return planKaruraCopy(step, file.content, targetDir);
-    return { ...step, action: 'conflict', reason: '既存のファイルと内容が違います', forceable: true };
+    return { ...step, action: 'conflict', reason: 'differs from the existing file', forceable: true };
   });
 }
 

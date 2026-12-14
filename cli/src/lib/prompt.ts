@@ -59,9 +59,9 @@ async function askLine(question: string): Promise<string | null> {
   return value.trim();
 }
 
-// 選択肢にない答えのときに示す番号の並び(例: 1、2、または3)
+// 選択肢にない答えのときに示す番号の並び(例: 1, 2, or 3)
 const formatChoiceNumbers = (count: number) =>
-  new Intl.ListFormat('ja', { type: 'disjunction' }).format(Array.from({ length: count }, (_, index) => String(index + 1)));
+  new Intl.ListFormat('en', { type: 'disjunction' }).format(Array.from({ length: count }, (_, index) => String(index + 1)));
 
 /** 番号で選ばせる選択肢 */
 export interface Choice<T> {
@@ -86,12 +86,12 @@ export async function chooseByNumber<T>(
   console.log('');
   const defaultNumber = choices.findIndex(({ value }) => value === defaultValue) + 1;
   for (;;) {
-    const answer = await askLine(`? ${question} [1-${choices.length}] (既定: ${defaultNumber}): `);
+    const answer = await askLine(`? ${question} [1-${choices.length}] (default: ${defaultNumber}): `);
     if (answer === null) return null;
     if (answer === '') return defaultValue;
     const choice = choices.find((_, index) => String(index + 1) === answer);
     if (choice) return choice.value;
-    console.log(`${formatChoiceNumbers(choices.length)}を入力してください。`);
+    console.log(`Please enter ${formatChoiceNumbers(choices.length)}.`);
   }
 }
 
@@ -102,7 +102,7 @@ export async function askYesNo(question: string): Promise<boolean | null> {
     if (answer === null) return null;
     if (/^(y|yes)$/i.test(answer)) return true;
     if (answer === '' || /^(n|no)$/i.test(answer)) return false;
-    console.log('yかnで答えてください。');
+    console.log('Please answer y or n.');
   }
 }
 
@@ -112,6 +112,6 @@ export async function askToType(expected: string, question: string): Promise<boo
     const answer = await askLine(`? ${question}: `);
     if (answer === null || answer === '') return false;
     if (answer === expected) return true;
-    console.log(`「${expected}」と入力するか、Enterだけ押してキャンセルしてください。`);
+    console.log(`Type "${expected}", or press Enter to cancel.`);
   }
 }

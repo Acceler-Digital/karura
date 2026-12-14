@@ -103,11 +103,11 @@ describe('Karura のファイルの判定(仕様書 §7.3)', () => {
     writeFile(dir, POC_NOTES, '# 自分のメモ\n');
     const modePlan = plan(packageRoot, dir);
     const diffAt = (filePath: string) => diffOf(modePlan.files.find((file) => file.path === filePath)!);
-    assert.match(diffAt(SKILL_A), /^--- \.claude\/skills\/skill-a\/SKILL\.md \(largeモードでKARURAが書いた版\)\n\+\+\+ .* \(手元のファイル\)\n/);
+    assert.match(diffAt(SKILL_A), /^--- \.claude\/skills\/skill-a\/SKILL\.md \(written by KARURA in the large mode\)\n\+\+\+ .* \(your file\)\n/);
     assert.match(diffAt(SKILL_A), /^\+# 修正した$/m);
-    assert.match(diffAt('CLAUDE.md'), /^--- CLAUDE\.md \(largeモードでKARURAが書いた版\)\n\+\+\+ CLAUDE\.md \(手元のファイル\)\n/);
+    assert.match(diffAt('CLAUDE.md'), /^--- CLAUDE\.md \(written by KARURA in the large mode\)\n\+\+\+ CLAUDE\.md \(your file\)\n/);
     assert.match(diffAt('CLAUDE.md'), /^\+# 修正した規約$/m);
-    assert.match(diffAt(POC_NOTES), /\(pocモードのKARURAの版\)\n.*\n@@ -1,1 \+1,1 @@\n-# PoC のメモ\n\+# 自分のメモ\n$/);
+    assert.match(diffAt(POC_NOTES), /\(KARURA's version for the poc mode\)\n.*\n@@ -1,1 \+1,1 @@\n-# PoC のメモ\n\+# 自分のメモ\n$/);
   });
 });
 
@@ -303,7 +303,7 @@ describe('適用できないとき(仕様書 §9)', () => {
     const dir = install(packageRoot, 'large', { 'docs/reqs/hearing.md': '# B のひとつ\n' });
     const modePlan = plan(packageRoot, dir);
     writeFile(dir, 'docs/reqs/hearing.md', '# 確認の間に直した\n');
-    assert.throws(() => applyModeChange(modePlan, { moveUnusedArtifacts: true }, { stamp: STAMP }), /確認に答えている間に、次のファイルが変わりました/);
+    assert.throws(() => applyModeChange(modePlan, { moveUnusedArtifacts: true }, { stamp: STAMP }), /The following files changed while you were answering/);
     // 移さないなら、その場に残すだけで触らないので止めない
     applyModeChange(modePlan, { moveUnusedArtifacts: false }, { stamp: STAMP });
     assert.equal(readText(dir, 'docs/reqs/hearing.md'), '# 確認の間に直した\n');
@@ -316,8 +316,8 @@ describe('適用できないとき(仕様書 §9)', () => {
     writeFile(dir, SKILL_A, '# 確認の間に修正した\n');
     assert.throws(() => applyModeChange(modePlan, KEEP, { stamp: STAMP }), (error: unknown) => {
       assert.ok(error instanceof KaruraError);
-      assert.match(error.message, /確認に答えている間に、次のファイルが変わりました/);
-      assert.deepEqual(error.details, [`  ${SKILL_A}`, '同じコマンドをもう一度実行し、新しい計画を確かめてください。']);
+      assert.match(error.message, /The following files changed while you were answering/);
+      assert.deepEqual(error.details, [`  ${SKILL_A}`, 'Run the same command again, and check the new plan.']);
       return true;
     });
     assertNothingChanged(dir);
@@ -328,8 +328,8 @@ describe('適用できないとき(仕様書 §9)', () => {
     writeFile(dir, '.claude/settings.json', '{ 壊れた JSON');
     assert.throws(() => plan(packageRoot, dir), (error: unknown) => {
       assert.ok(error instanceof KaruraError && !error.changed);
-      assert.equal(error.message, '.claude/settings.jsonが壊れています: JSONとして読めません。');
-      assert.deepEqual(error.details, ['ファイルのJSONを直してから、もう一度実行してください。']);
+      assert.equal(error.message, '.claude/settings.json is broken: not valid JSON.');
+      assert.deepEqual(error.details, ['Fix the JSON in the file, then run again.']);
       return true;
     });
   });
@@ -347,9 +347,9 @@ describe('適用できないとき(仕様書 §9)', () => {
     assert.throws(() => applyModeChange(plan(packageRoot, dir), KEEP, { stamp: STAMP }), (error: unknown) => {
       assert.ok(error instanceof KaruraError && !error.changed);
       assert.deepEqual(error.details, [
-        `  ${SKILL_A} (ほかのファイルとハードリンクしています)`,
-        `  ${SKILL_B} (ほかのファイルとハードリンクしています)`,
-        '直すか削除してから、もう一度実行してください。',
+        `  ${SKILL_A} (hard-linked to another file)`,
+        `  ${SKILL_B} (hard-linked to another file)`,
+        'Fix or remove them, then run again.',
       ]);
       return true;
     });
@@ -371,10 +371,10 @@ describe('適用できないとき(仕様書 §9)', () => {
     const answers: ModeChangeAnswers = { conflicts: 'overwrite', moveUnusedArtifacts: true };
     assert.throws(() => applyModeChange(plan(packageRoot, dir), answers, { stamp: STAMP, fileOperations: failingOperations }), (error: unknown) => {
       assert.ok(error instanceof KaruraError && error.changed);
-      assert.match(error.details[0]!, /^ {2}\S+を書き込みできませんでした: EBUSY: resource busy or locked$/);
+      assert.match(error.details[0]!, /^ {2}Could not write \S+: EBUSY: resource busy or locked$/);
       assert.deepEqual(error.details.slice(1), [
-        `手元のファイルは、${BACKUP}/に退避してあります。`,
-        'ファイルを使っているアプリを閉じてから、同じコマンドをもう一度実行し、最後まで終えてください。',
+        `Your files are backed up in ${BACKUP}/.`,
+        'Close any app that is using the file, then run the same command again to finish.',
       ]);
       return true;
     });
@@ -407,9 +407,9 @@ describe('差分のレポートと退避用のフォルダ(仕様書 §7.7・§4
     const reportPath = writeReport(plan(packageRoot, dir), STAMP, new Date(2026, 11, 9, 15, 30, 0));
     assert.equal(reportPath, `.karura/reports/mode-change-${STAMP}.diff`);
     const report = readText(dir, reportPath);
-    assert.ok(report.startsWith('# KARURAのモード変更の差分レポート\n# 変更前: Large(large)\n# 変更後: PoC(poc)\n# KARURAのバージョン: '));
-    assert.match(report, /^# 作成日時: 2026-12-09 15:30:00$/m);
-    assert.match(report, /^--- \.claude\/skills\/skill-a\/SKILL\.md \(largeモードでKARURAが書いた版\)$/m);
+    assert.ok(report.startsWith('# KARURA mode change diff report\n# From: Large (large)\n# To: PoC (poc)\n# KARURA version: '));
+    assert.match(report, /^# Created: 2026-12-09 15:30:00$/m);
+    assert.match(report, /^--- \.claude\/skills\/skill-a\/SKILL\.md \(written by KARURA in the large mode\)$/m);
   });
 
   test('レポートを書けなければ、書けない理由を示して止める', () => {
@@ -420,8 +420,8 @@ describe('差分のレポートと退避用のフォルダ(仕様書 §7.7・§4
     writeFile(dir, '.karura/reports', 'ファイル\n');
     assert.throws(() => writeReport(plan(packageRoot, dir), STAMP), (error: unknown) => {
       assert.ok(error instanceof KaruraError && !error.changed);
-      assert.match(error.message, /^差分のレポートを書けません: /);
-      assert.deepEqual(error.details, [`  .karura/reports/mode-change-${STAMP}.diff`, '.karura/reports/に書き込めるようにしてから、もう一度実行してください。']);
+      assert.match(error.message, /^Cannot write the diff report: /);
+      assert.deepEqual(error.details, [`  .karura/reports/mode-change-${STAMP}.diff`, 'Make .karura/reports/ writable, then run again.']);
       return true;
     });
   });

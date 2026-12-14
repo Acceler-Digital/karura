@@ -28,7 +28,7 @@ import { askToType, askYesNo, chooseByNumber, closePrompts, type Choice } from '
 import { createDecorator, padEndToWidth } from '../lib/terminal.ts';
 
 const EXIT_CODE = { SUCCESS: 0, FAILURE: 1, USAGE_ERROR: 2 } as const;
-const CANCELED = 'キャンセルしました。何も変更していません。';
+const CANCELED = 'Canceled. Nothing was changed.';
 
 // モードの一覧の、モード ID の表示の幅(半角の文字数)
 const MODE_ID_WIDTH = 16;
@@ -37,37 +37,37 @@ const formatModeRow = (id: string, label: string) => `${id.padEnd(MODE_ID_WIDTH)
 // モードの一覧は modes.json から作る。モードを足したときに、ヘルプの文言を直さずに済むようにするため
 const helpText = (modeList: ModeList) => `KARURA v${VERSION}
 
-使い方:
-  karura init [dir]       KARURAのスキルと規約をdirに導入する(既定: カレントディレクトリ)
-  karura mode             カレントディレクトリのプロジェクトのモードを表示する
-  karura mode <mode-id>   カレントディレクトリのプロジェクトのモードを変える
+Usage:
+  karura init [dir]       Install KARURA's skills and conventions into dir (default: current directory)
+  karura mode             Show the mode of the project in the current directory
+  karura mode <mode-id>   Change the mode of the project in the current directory
 
-オプション:
-  --mode <mode-id>    導入するモードを選ぶ(initのみ)
-  --dry-run           何も書き込まずに、何をするかを表示する
-  --json              結果をJSONで出力する(modeのみ。モードIDを付けるときは--dry-runと一緒に使う)
-  --force             内容の違う既存のファイルを上書きする(initのみ)
-  -h, --help          このヘルプを表示する
-  -v, --version       バージョンを表示する
+Options:
+  --mode <mode-id>    Choose the mode to install (init only)
+  --dry-run           Show what would be done without writing anything
+  --json              Print the result as JSON (mode only; with a mode ID, use it with --dry-run)
+  --force             Overwrite existing files whose content differs (init only)
+  -h, --help          Show this help
+  -v, --version       Show the version
 
-モード:
-${modeList.modes.map(({ id, label }) => `  ${formatModeRow(id, label)}${id === modeList.default ? '(既定)' : ''}`).join('\n')}
+Modes:
+${modeList.modes.map(({ id, label }) => `  ${formatModeRow(id, label)}${id === modeList.default ? ' (default)' : ''}`).join('\n')}
 `;
 
 const PLAN_LABELS: Record<Action, string> = {
-  create: '作成',
-  overwrite: '上書き',
-  merge: '追記',
-  skip: '変更なし',
-  conflict: '衝突',
+  create: 'create',
+  overwrite: 'overwrite',
+  merge: 'merge',
+  skip: 'unchanged',
+  conflict: 'conflict',
 };
 // 導入後に、利用者の既存のファイルに手を入れたものだけを示す。導入記録などの .karura/ のファイルは KARURA が管理するので示さない
 const CHANGED_EXISTING_LABELS: Partial<Record<Action, string>> = {
-  overwrite: '上書き',
-  merge: '追記',
+  overwrite: 'overwritten',
+  merge: 'merged',
 };
-// 操作の名前の表示の幅(半角の文字数)。日本語の文字は 2 文字分として数える
-const OPERATION_LABEL_WIDTH = 10;
+// 操作の名前の表示の幅(半角の文字数)。一番長い名前(overwritten)のあとに、空白を 2 つ以上空ける
+const OPERATION_LABEL_WIDTH = 13;
 
 const FIRST_SKILL = '/d1-business-requirement-document';
 
@@ -88,22 +88,22 @@ const isKaruraCopy = (step: Step): step is KaruraCopyStep => step.keptPath !== u
 const formatStep = (label: string | null, step: Step) =>
   `  ${label ? padEndToWidth(label, OPERATION_LABEL_WIDTH) : ''}${step.relativePath}${step.action === 'conflict' ? ` (${step.reason})` : ''}`;
 
-const dryRunNote = (targetDir: string) => `\nドライランのため、何も書き込んでいません: ${targetDir}`;
+const dryRunNote = (targetDir: string) => `\nDry run: nothing was written to ${targetDir}`;
 
 function printPlan(steps: Step[], targetDir: string, mode: ModeDefinition): void {
-  console.log(`モード: ${formatMode(mode)}`);
+  console.log(`Mode: ${formatMode(mode)}`);
   for (const step of steps) console.log(formatStep(PLAN_LABELS[step.action], step));
   console.log(dryRunNote(targetDir));
 }
 
 function printConflicts(conflicts: ConflictStep[]): void {
-  console.error('次のファイルに書き込めないため、何も変更していません:');
+  console.error('Nothing was changed because the following files cannot be written:');
   for (const step of conflicts) console.error(formatStep(null, step));
   if (conflicts.every((step) => step.forceable)) {
-    console.error('\n既存のファイルを残してKARURAの版を横に置くかを選ぶには、このコマンドをターミナルで実行してください。');
-    console.error('上書きするには、--forceを付けてもう一度実行してください。');
+    console.error("\nTo choose whether to keep them and save KARURA's versions next to them, run this command in a terminal.");
+    console.error('To overwrite them, run again with --force.');
   } else {
-    console.error('\n--forceを付けても書き込めないファイルがあります。直すか削除してから、もう一度実行してください。');
+    console.error('\nSome of them cannot be written even with --force. Fix or remove them, then run again.');
   }
 }
 
@@ -121,7 +121,7 @@ function formatPathPairs(pairs: [left: string, right: string][]): string[] {
   return pairs.map(([left, right]) => `${left.padEnd(width)}  ->  ${right}`);
 }
 
-/** 「次にすること」の 1 項目 */
+/** 「Next steps」の 1 項目 */
 interface NextStep {
   title: string;
   lines: string[];
@@ -129,7 +129,7 @@ interface NextStep {
 
 function printNextStepList(nextSteps: NextStep[]): void {
   if (nextSteps.length === 0) return;
-  console.log(`\n${decorate.emoji('🚀')}${decorate.bold('次にすること')}`);
+  console.log(`\n${decorate.emoji('🚀')}${decorate.bold('Next steps')}`);
   for (const [index, { title, lines }] of nextSteps.entries()) {
     console.log(`  ${index + 1}. ${title}`);
     for (const line of lines) console.log(`       ${line}`);
@@ -137,7 +137,7 @@ function printNextStepList(nextSteps: NextStep[]): void {
 }
 
 const mergeStep = (pairs: [copyPath: string, originalPath: string][]): NextStep => ({
-  title: 'KARURAの版を手元のファイルに取り込んでから、KARURAの版を削除してください:',
+  title: "Merge KARURA's versions into your files, then delete KARURA's versions:",
   lines: formatPathPairs(pairs),
 });
 
@@ -146,11 +146,11 @@ function printNextSteps(targetDir: string, karuraCopies: KaruraCopyStep[]): void
   const nextSteps: NextStep[] = [];
   if (karuraCopies.length > 0) nextSteps.push(mergeStep(karuraCopies.map((step) => [step.relativePath, step.keptPath])));
   nextSteps.push({
-    title: 'プロジェクトでClaude Codeを起動してください:',
+    title: 'Start Claude Code in your project:',
     lines: (cdCommand ? [cdCommand, 'claude'] : ['claude']).map(decorate.command),
   });
   nextSteps.push({
-    title: 'Claude Codeで、最初の成果物であるビジネス要件定義書を作ってください:',
+    title: 'In Claude Code, create your first artifact, the business requirements document:',
     lines: [decorate.command(FIRST_SKILL)],
   });
   printNextStepList(nextSteps);
@@ -160,15 +160,15 @@ function printSummary(steps: Step[], targetDir: string, mode: ModeDefinition): v
   const karuraCopies = steps.filter(isKaruraCopy);
   // 導入済みのフォルダで再実行し、書き込むものがなかったときは、導入したように見せない
   if (steps.every((step) => step.action === 'skip')) {
-    console.log(`${decorate.emoji('✅')}${decorate.bold('KARURAは導入済みです')}`);
-    console.log(`   変更するものはありません: ${targetDir}`);
-    console.log(`   モード: ${formatMode(mode)}`);
+    console.log(`${decorate.emoji('✅')}${decorate.bold('KARURA is already installed')}`);
+    console.log(`   Nothing to change in ${targetDir}`);
+    console.log(`   Mode: ${formatMode(mode)}`);
     printNextSteps(targetDir, karuraCopies);
     return;
   }
-  console.log(`${decorate.emoji('🎉')}${decorate.bold(decorate.accent('KARURAの準備ができました!'))}`);
-  console.log(`   導入先: ${targetDir}`);
-  console.log(`   モード: ${formatMode(mode)}`);
+  console.log(`${decorate.emoji('🎉')}${decorate.bold(decorate.accent('KARURA is ready!'))}`);
+  console.log(`   Installed into ${targetDir}`);
+  console.log(`   Mode: ${formatMode(mode)}`);
   for (const step of steps) {
     const label = CHANGED_EXISTING_LABELS[step.action];
     // 別名で置いた KARURA の版は、次の手順で示す
@@ -179,66 +179,66 @@ function printSummary(steps: Step[], targetDir: string, mode: ModeDefinition): v
 
 type ConflictResolution = 'keep' | 'overwrite' | 'cancel';
 // 何も変えずに済むキャンセルの選択肢。Enter だけのときの既定にする
-const CANCEL_CHOICE: Choice<ConflictResolution> = { value: 'cancel', label: 'キャンセルする(何も変更しない)' };
+const CANCEL_CHOICE: Choice<ConflictResolution> = { value: 'cancel', label: 'Cancel (nothing will be changed)' };
 // 既存のファイルと内容が違うときの選択肢。表示の順に 1 から番号を振り、利用者は番号で選ぶ
 const CONFLICT_CHOICES: readonly Choice<ConflictResolution>[] = [
   {
     value: 'keep',
-    label: `既存のファイルを残し、KARURAの版を横に置く(例: CLAUDE.md -> ${toKaruraCopyPath('CLAUDE.md')})`,
+    label: `Keep your files, and save KARURA's versions next to them (e.g. CLAUDE.md -> ${toKaruraCopyPath('CLAUDE.md')})`,
   },
-  { value: 'overwrite', label: '既存のファイルをKARURAの版で上書きする' },
+  { value: 'overwrite', label: "Overwrite your files with KARURA's versions" },
   CANCEL_CHOICE,
 ];
-const SELECT_OPTION = '番号を選んでください';
+const SELECT_OPTION = 'Select an option';
 
 /**
  * 内容の違う既存のファイルをどうするかを尋ねる。
  * Enter だけ・Esc・Ctrl+C・入力の終わり(Ctrl+D)は、何も変えずに済むキャンセルとみなす。
  */
 async function chooseConflictResolution(conflicts: ConflictStep[]): Promise<ConflictResolution> {
-  console.log('次のファイルはすでにあり、KARURAの版と内容が違います:\n');
+  console.log("The following files already exist and differ from KARURA's versions:\n");
   for (const step of conflicts) console.log(`  ${step.relativePath}`);
-  console.log('\nどうしますか?');
+  console.log('\nHow do you want to handle them?');
   return (await chooseByNumber(CONFLICT_CHOICES, { question: SELECT_OPTION, defaultValue: 'cancel' })) ?? 'cancel';
 }
 
 /** 導入するモードを選ばせる(仕様書 §6.4)。キャンセルなら null を返す */
 async function chooseMode(modeList: ModeList): Promise<string | null> {
-  console.log('どのモードを使いますか?');
+  console.log('Which mode do you want to use?');
   const choices = modeList.modes.map((mode) => ({ value: mode.id, label: formatMode(mode), description: mode.description }));
   return chooseByNumber(choices, { question: SELECT_OPTION, defaultValue: modeList.default });
 }
 
 function notInstalledError(targetDir: string, modeId: string): KaruraError {
-  return new KaruraError(`KARURAが導入されていません: ${targetDir}`, [`導入するには、次を実行してください: karura init --mode ${modeId}`]);
+  return new KaruraError(`KARURA is not installed in ${targetDir}`, [`To install it, run: karura init --mode ${modeId}`]);
 }
 
 // ---------------------------------------------------------------- モードの変更(仕様書 §7)
 
 // 操作の表示の並びと名前(仕様書 §7.6)
 const OPERATION_LABELS: readonly [action: FileAction, label: string][] = [
-  ['create', '作成'],
-  ['overwrite', '更新'],
-  ['restore', '復元'],
-  ['delete', '削除'],
-  ['merge', '追記'],
-  ['conflict', '確認'],
+  ['create', 'create'],
+  ['overwrite', 'update'],
+  ['restore', 'restore'],
+  ['delete', 'delete'],
+  ['merge', 'merge'],
+  ['conflict', 'review'],
 ];
 
-// 「確認」のファイルに添える、確認の対象になった理由
+// 「review」のファイルに添える、確認の対象になった理由
 const CONFLICT_NOTES: Record<ConflictReason, (to: ModeDefinition) => string> = {
-  'user-created': () => '手元で作ったファイル',
-  modified: () => '手元で変更したファイル',
-  'modified-same': () => '手元で変更したファイル。KARURAの版は変わらない',
-  'modified-unused': (to) => `手元で変更したファイル。${to.label}では使わない`,
+  'user-created': () => 'you created this file',
+  modified: () => 'you modified this file',
+  'modified-same': () => "you modified this file; KARURA's version has not changed",
+  'modified-unused': (to) => `you modified this file; not used in ${to.label}`,
 };
 
 function printModePlan(plan: ModeChangePlan, reportPath: string | null): void {
   const { from, to, artifacts } = plan;
-  console.log(`モードを変えます: ${formatMode(from)} -> ${formatMode(to)}`);
+  console.log(`Mode change: ${formatMode(from)} -> ${formatMode(to)}`);
   const operations = listPlannedOperations(plan).filter(({ action }) => action !== 'skip');
   if (operations.length > 0) {
-    console.log('\nKARURAのファイル');
+    console.log('\nKARURA files');
     for (const [action, label] of OPERATION_LABELS) {
       for (const operation of operations.filter((candidate) => candidate.action === action)) {
         const note = operation.reason ? ` (${CONFLICT_NOTES[operation.reason](to)})` : '';
@@ -247,16 +247,16 @@ function printModePlan(plan: ModeChangePlan, reportPath: string | null): void {
     }
   }
   const sections: [title: string, lines: string[]][] = [
-    [`${to.label}で使わない成果物`, artifacts.unused.map(({ path: artifactPath }) => artifactPath)],
-    [`${to.label}で作るスキルが変わる成果物(作り直しを検討してください)`, artifacts.changed.map(({ path: artifactPath }) => artifactPath)],
-    [`${to.label}で使うが、まだ無い成果物`, artifacts.missing.map(({ path: artifactPath, skill }) => `${artifactPath}  (/${skill})`)],
+    [`Artifacts not used in ${to.label}`, artifacts.unused.map(({ path: artifactPath }) => artifactPath)],
+    [`Artifacts made by a different skill in ${to.label} (consider recreating them)`, artifacts.changed.map(({ path: artifactPath }) => artifactPath)],
+    [`Artifacts used in ${to.label} that do not exist yet`, artifacts.missing.map(({ path: artifactPath, skill }) => `${artifactPath}  (/${skill})`)],
   ];
   for (const [title, lines] of sections) {
     if (lines.length === 0) continue;
     console.log(`\n${title}`);
     for (const line of lines) console.log(`  ${line}`);
   }
-  if (reportPath) console.log(`\n手元での変更は、差分のレポートで確かめられます: ${reportPath}`);
+  if (reportPath) console.log(`\nYou can review your changes in the diff report: ${reportPath}`);
 }
 
 // 修正したファイルの扱いの選択肢。確認の対象の種類に合わせて文言を変える
@@ -268,26 +268,26 @@ function conflictChoices(plan: ModeChangePlan, stamp: string): Choice<ConflictRe
     { value: 'overwrite', label: overwrite },
     CANCEL_CHOICE,
   ];
-  const unused = `${plan.to.label}で使わない`;
-  const savedTo = `(手元のファイルは${backupDirOf(stamp)}に退避する)`;
+  const unused = `files not used in ${plan.to.label}`;
+  const savedTo = ` (your files are backed up to ${backupDirOf(stamp)})`;
   // 新しいモードでも使うファイルを残すときの文言。残すと横に KARURA の版を置くもの(ケース 3・6)があれば、例を示す。
   // KARURA の版が変わらないもの(ケース 7)は、残すならそのまま残る
   const copied = conflicts.find((file) => file.reason === 'user-created' || file.reason === 'modified');
   let keepUsedFiles: string | null = null;
   if (copied) {
     const example = path.posix.basename(copied.path);
-    const target = has('modified-same') ? 'KARURAの新しい版があるファイルは、その版' : 'KARURAの新しい版';
-    keepUsedFiles = `手元のファイルを残し、${target}を横に置く(例: ${example} -> ${toKaruraCopyPath(example)})`;
+    const target = has('modified-same') ? "KARURA's new version next to each file that has one" : "KARURA's new versions next to them";
+    keepUsedFiles = `Keep your files, and save ${target} (e.g. ${example} -> ${toKaruraCopyPath(example)})`;
   } else if (has('modified-same')) {
-    keepUsedFiles = '手元のファイルを、そのまま残す';
+    keepUsedFiles = 'Keep your files as they are';
   }
 
-  if (!has('modified-unused')) return choices(keepUsedFiles!, `手元のファイルをKARURAの版で置き換える${savedTo}`);
-  if (keepUsedFiles === null) return choices(`${unused}手元のファイルを、そのまま残す`, `${unused}手元のファイルを削除する${savedTo}`);
-  // 残すと、使わないファイルもそのまま残る。横に置くものが無ければ、まとめて「そのまま残す」と言える
+  if (!has('modified-unused')) return choices(keepUsedFiles!, `Replace your files with KARURA's versions${savedTo}`);
+  if (keepUsedFiles === null) return choices(`Keep your ${unused} as they are`, `Delete your ${unused}${savedTo}`);
+  // 残すと、使わないファイルもそのまま残る。横に置くものが無ければ、まとめて「Keep your files as they are」と言える
   return choices(
-    copied ? `${keepUsedFiles}。${unused}ファイルは、そのまま残す` : keepUsedFiles,
-    `手元のファイルをKARURAの版で置き換え、${unused}ファイルは削除する${savedTo}`,
+    copied ? `${keepUsedFiles}. Keep your ${unused} as they are` : keepUsedFiles,
+    `Replace your files with KARURA's versions, and delete your ${unused}${savedTo}`,
   );
 }
 
@@ -296,8 +296,8 @@ async function askModeChange(plan: ModeChangePlan, stamp: string): Promise<ModeC
   const { from, to } = plan;
   const answers: ModeChangeAnswers = { moveUnusedArtifacts: false };
   if (conflictsOf(plan).length > 0) {
-    console.log('\n上の「確認」のファイルは、KARURAが書いた内容と違います。');
-    console.log('どうしますか?');
+    console.log(`\nThe files marked "review" above differ from KARURA's versions.`);
+    console.log('How do you want to handle them?');
     const choice = await chooseByNumber(conflictChoices(plan, stamp), { question: SELECT_OPTION, defaultValue: 'cancel' });
     if (choice === null || choice === 'cancel') return null;
     answers.conflicts = choice;
@@ -306,32 +306,33 @@ async function askModeChange(plan: ModeChangePlan, stamp: string): Promise<ModeC
   if (unusedCount > 0) {
     // 数えるのはファイル。出力パスに <…> がある成果物は、1 つで複数のファイルになるため
     console.log('');
-    const move = await askYesNo(`${to.label}で使わない成果物のファイル(${unusedCount}件)を、${backupDirOf(stamp)}へ移しますか?`);
+    const fileCount = unusedCount === 1 ? '1 file' : `${unusedCount} files`;
+    const move = await askYesNo(`Move the artifact files not used in ${to.label} (${fileCount}) to ${backupDirOf(stamp)}?`);
     if (move === null) return null;
     answers.moveUnusedArtifacts = move;
   }
-  console.log(`\n${formatMode(from)}から${formatMode(to)}へ、モードを変えます。`);
+  console.log(`\nChanging the mode from ${formatMode(from)} to ${formatMode(to)}.`);
   console.log(to.notice);
   console.log(`\n${DISCLAIMER}\n`);
-  const confirmed = await askToType(to.id, `モードを変えるには「${to.id}」と入力してください。Enterだけならキャンセルします`);
+  const confirmed = await askToType(to.id, `Type "${to.id}" to change the mode, or press Enter to cancel`);
   return confirmed ? answers : null;
 }
 
 function printModeChangeSummary(plan: ModeChangePlan, result: ModeChangeResult): void {
-  console.log(`${decorate.emoji('✅')}${decorate.bold(`モードを${formatMode(plan.to)}に変えました`)}`);
-  if (result.backupDir) console.log(`   手元のファイルと成果物を、${result.backupDir}に退避しました`);
+  console.log(`${decorate.emoji('✅')}${decorate.bold(`Changed the mode to ${formatMode(plan.to)}`)}`);
+  if (result.backupDir) console.log(`   Backed up your files and artifacts to ${result.backupDir}`);
   const nextSteps: NextStep[] = [];
   if (result.karuraCopies.length > 0) nextSteps.push(mergeStep(result.karuraCopies.map(({ path: copyPath, originalPath }) => [copyPath, originalPath])));
   const { changed, missing } = plan.artifacts;
   if (changed.length > 0) {
     nextSteps.push({
-      title: '作るスキルが変わった成果物を見直し、必要なら作り直してください:',
+      title: 'Review the artifacts now made by a different skill, and recreate them if needed:',
       lines: changed.map(({ path: artifactPath }) => artifactPath),
     });
   }
   if (missing.length > 0) {
     nextSteps.push({
-      title: `${plan.to.label}で使うが、まだ無い成果物を作ってください:`,
+      title: `Create the artifacts used in ${plan.to.label} that do not exist yet:`,
       // 出力パスが複数ある成果物は、同じスキルが複数回並ぶので 1 つにする
       lines: [...new Set(missing.map(({ skill }) => decorate.command(`/${skill}`)))],
     });
@@ -350,8 +351,8 @@ async function switchMode(
 ): Promise<number> {
   const manifest = readManifestForModeChange(targetDir);
   if (!dryRun && !canAsk()) {
-    throw new KaruraError('モードの変更では変わる内容を確認するため、ターミナルで実行してください。', [
-      `変わる内容を見るには、次を実行してください: ${dryRunCommand}`,
+    throw new KaruraError('Run the mode change in a terminal, so that you can confirm what will change.', [
+      `To see what will change, run: ${dryRunCommand}`,
     ]);
   }
   const plan = planModeChange(targetDir, toMode, { manifest });
@@ -376,7 +377,7 @@ async function switchMode(
   if (!answers) {
     console.log(CANCELED);
     // キャンセルしても、差分のレポートは消さずに残す(仕様書 §7.7)
-    if (reportPath) console.log(`差分のレポートは残しています: ${reportPath}`);
+    if (reportPath) console.log(`The diff report was kept: ${reportPath}`);
     return EXIT_CODE.FAILURE;
   }
   console.log('');
@@ -411,10 +412,10 @@ function showMode({ json }: { json: boolean }): number {
     printJson({ current, modes: modeList.modes });
     return EXIT_CODE.SUCCESS;
   }
-  console.log(`今のモード: ${formatMode(findMode(modeList, current))}\n`);
-  console.log('モード:');
+  console.log(`Current mode: ${formatMode(findMode(modeList, current))}\n`);
+  console.log('Modes:');
   for (const { id, label } of modeList.modes) console.log(`${id === current ? '*' : ' '} ${formatModeRow(id, label)}`);
-  console.log('\nモードを変えるには、次を実行してください: karura mode <mode-id>');
+  console.log('\nTo change the mode, run: karura mode <mode-id>');
   return EXIT_CODE.SUCCESS;
 }
 
@@ -424,7 +425,7 @@ async function runMode(modeId: string, { dryRun, json }: { dryRun: boolean; json
   if (current === modeId) {
     const mode = findMode(modeList, modeId);
     if (dryRun && json) printJson(toPlanJson(emptyPlan(targetDir, mode)));
-    else console.log(`モードはすでに${formatMode(mode)}です。何も変更していません。`);
+    else console.log(`The mode is already ${formatMode(mode)}. Nothing was changed.`);
     return EXIT_CODE.SUCCESS;
   }
   return switchMode(targetDir, modeId, { dryRun, json, dryRunCommand: `karura mode ${modeId} --dry-run` });
@@ -438,8 +439,8 @@ async function runInit(
 ): Promise<number> {
   const targetDir = path.resolve(dir);
   if (isHomeDirectory(targetDir)) {
-    console.error('ホームフォルダにはKARURAを導入できません。すべてのプロジェクトのClaude Codeの設定が変わってしまうためです。');
-    console.error('プロジェクトのフォルダで実行するか、フォルダを指定してください: karura init <project-dir>');
+    console.error('KARURA cannot be installed into your home directory: it would change Claude Code settings for every project.');
+    console.error('Run it in your project directory, or pass one: karura init <project-dir>');
     return EXIT_CODE.FAILURE;
   }
   const modeList = loadModes();
@@ -454,7 +455,7 @@ async function runInit(
       mode = requestedMode!;
     } else if (requestedMode !== undefined && requestedMode !== currentMode) {
       // モードを変えるときは、利用者のファイルを上書きする前に必ず確認するため、--force は使えない
-      if (force) throw new UsageError('モードを変えるときは、--forceを使えません。--forceを付けずにもう一度実行し、変わる内容を確かめてください。');
+      if (force) throw new UsageError('--force cannot be used to change the mode. Run again without --force, and check what will change.');
       const dirArgument = dir === '.' ? '' : ` ${quoteArgument(dir)}`;
       return switchMode(targetDir, requestedMode, {
         dryRun,
@@ -533,14 +534,13 @@ function parseCommandLine(argv: string[]) {
       },
     });
   } catch (error) {
-    // Node の parseArgs の文言(英語)は、そのまま続けて示す
-    throw new UsageError(`コマンドラインを読めません: ${messageOf(error)}`);
+    throw new UsageError(messageOf(error));
   }
 }
 
 function assertKnownMode(modeList: ModeList, modeId: string): void {
   const ids = modeList.modes.map(({ id }) => id);
-  if (!ids.includes(modeId)) throw new UsageError(`モード「${modeId}」はありません。次から選んでください: ${ids.join(', ')}`);
+  if (!ids.includes(modeId)) throw new UsageError(`Unknown mode: ${modeId}. Choose one of: ${ids.join(', ')}`);
 }
 
 async function main(argv: string[]): Promise<number> {
@@ -558,43 +558,43 @@ async function main(argv: string[]): Promise<number> {
   }
   // 使い方の誤りは、導入先を調べる前に確かめる(仕様書 §6.6)
   if (command === 'init') {
-    if (commandArgs.length > 1) throw new UsageError('initに指定できるフォルダは1つだけです。');
-    if (options.json) throw new UsageError('--jsonは、modeでだけ使えます。');
+    if (commandArgs.length > 1) throw new UsageError('init takes at most one directory.');
+    if (options.json) throw new UsageError('--json can only be used with mode.');
     if (options.mode !== undefined) assertKnownMode(loadModes(), options.mode);
     const [dir = '.'] = commandArgs;
     return runInit(dir, { force: options.force, dryRun, mode: options.mode });
   }
   if (command === 'mode') {
-    if (commandArgs.length > 1) throw new UsageError('modeに指定できるモードIDは1つだけです。');
-    if (options.mode !== undefined) throw new UsageError('--modeは、initでだけ使えます。モードを変えるには、次を実行してください: karura mode <mode-id>');
-    if (options.force) throw new UsageError('--forceは、modeでは使えません。');
+    if (commandArgs.length > 1) throw new UsageError('mode takes at most one mode ID.');
+    if (options.mode !== undefined) throw new UsageError('--mode can only be used with init. To change the mode, run: karura mode <mode-id>');
+    if (options.force) throw new UsageError('--force cannot be used with mode.');
     const [modeId] = commandArgs;
     if (modeId === undefined) {
-      if (dryRun) throw new UsageError('--dry-runには、モードIDが要ります: karura mode <mode-id> --dry-run');
+      if (dryRun) throw new UsageError('--dry-run needs a mode ID: karura mode <mode-id> --dry-run');
       return showMode({ json: options.json });
     }
-    if (options.json && !dryRun) throw new UsageError('モードを変えるときの--jsonには、--dry-runが要ります。');
+    if (options.json && !dryRun) throw new UsageError('--json needs --dry-run when changing the mode.');
     assertKnownMode(loadModes(), modeId);
     return runMode(modeId, { dryRun, json: options.json });
   }
-  throw new UsageError(`コマンド「${command}」はありません。`);
+  throw new UsageError(`Unknown command: ${command}`);
 }
 
 try {
   process.exitCode = await main(process.argv.slice(2));
 } catch (error) {
   if (error instanceof UsageError) {
-    console.error(`エラー: ${error.message}`);
-    console.error('\n使い方は、karura --helpで確かめてください。');
+    console.error(`Error: ${error.message}`);
+    console.error("\nRun 'karura --help' for usage.");
     process.exitCode = EXIT_CODE.USAGE_ERROR;
   } else if (error instanceof KaruraError) {
     // 何が起きたか・次に何をするか・導入先をどうしたかを示す(仕様書 §9.1)
-    console.error(`エラー: ${error.message}`);
+    console.error(`Error: ${error.message}`);
     for (const line of error.details) console.error(line);
-    console.error(error.changed ? '一部のファイルは、すでに変更しました。' : '何も変更していません。');
+    console.error(error.changed ? 'Some files have already been changed.' : 'Nothing was changed.');
     process.exitCode = EXIT_CODE.FAILURE;
   } else {
-    console.error(`エラー: ${messageOf(error)}`);
+    console.error(`Error: ${messageOf(error)}`);
     process.exitCode = EXIT_CODE.FAILURE;
   }
 } finally {

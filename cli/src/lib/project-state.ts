@@ -37,21 +37,21 @@ export function isInstalled(targetDir: string): boolean {
 
 // 導入記録が壊れているときのエラー(仕様書 §9.3)。モードが分からなくなるので、入れ直すときはモードを指定してもらう
 const brokenManifest = (reason: string) =>
-  new KaruraError(`${MANIFEST_FILE}が壊れています: ${reason}`, ['導入したときのモードで入れ直すには、次を実行してください: karura init --mode <mode-id>']);
+  new KaruraError(`${MANIFEST_FILE} is broken: ${reason}`, ['To reinstall in the mode you installed, run: karura init --mode <mode-id>']);
 
 // 導入記録の位置にあるものを読めないときのエラー。理由の書き方は、init の書き込めないファイルの一覧にそろえる
 const unreadableManifest = (reason: string) =>
-  new KaruraError(`${MANIFEST_FILE}を読めません:`, [`  ${MANIFEST_FILE} (${reason})`, '直すか削除してから、もう一度実行してください。']);
+  new KaruraError(`Cannot read ${MANIFEST_FILE}:`, [`  ${MANIFEST_FILE} (${reason})`, 'Fix or remove it, then run again.']);
 
 // 導入記録の中身を読む。シンボリックリンクはたどらない。たどると、導入先の外のファイルを導入記録として読んでしまうため
 function readManifestText(targetDir: string): string {
   for (const relativePath of [path.posix.dirname(MANIFEST_FILE), MANIFEST_FILE]) {
     if (fs.lstatSync(path.join(targetDir, relativePath), { throwIfNoEntry: false })?.isSymbolicLink()) {
-      throw unreadableManifest(`${relativePath}は、シンボリックリンクです`);
+      throw unreadableManifest(`${relativePath} is a symbolic link`);
     }
   }
   const manifestPath = path.join(targetDir, MANIFEST_FILE);
-  if (!fs.statSync(manifestPath).isFile()) throw unreadableManifest('通常のファイルではありません');
+  if (!fs.statSync(manifestPath).isFile()) throw unreadableManifest('not a regular file');
   return fs.readFileSync(manifestPath, 'utf8');
 }
 
@@ -62,7 +62,7 @@ function readManifestJson(targetDir: string): Record<string, unknown> {
   try {
     value = parseJsonText(text);
   } catch (error) {
-    if (error instanceof SyntaxError) throw brokenManifest('JSONとして読めません。');
+    if (error instanceof SyntaxError) throw brokenManifest('not valid JSON.');
     throw error;
   }
   return isPlainObject(value) ? value : {};
@@ -71,9 +71,9 @@ function readManifestJson(targetDir: string): Record<string, unknown> {
 // 導入記録の mode を確かめる。無い、または modes.json の一覧に無ければ KaruraError を投げる
 function checkMode(manifest: Record<string, unknown>, modeList: ModeList): string {
   const { mode } = manifest;
-  if (typeof mode !== 'string') throw brokenManifest('"mode"がありません。');
+  if (typeof mode !== 'string') throw brokenManifest('"mode" is missing.');
   const modeIds = modeList.modes.map(({ id }) => id);
-  if (!modeIds.includes(mode)) throw brokenManifest(`"mode"は、${modeIds.join(', ')}のどれかにしてください。`);
+  if (!modeIds.includes(mode)) throw brokenManifest(`"mode" must be one of: ${modeIds.join(', ')}.`);
   return mode;
 }
 
@@ -88,11 +88,11 @@ export function readCurrentMode(targetDir: string, modeList: ModeList): string {
 /** 導入記録を読み、すべての項目を確かめる。壊れていれば KaruraError を投げる(仕様書 §9.3) */
 export function readManifest(targetDir: string, modeList: ModeList): Manifest {
   const manifest = readManifestJson(targetDir);
-  if (typeof manifest.karuraVersion !== 'string') throw brokenManifest('"karuraVersion"がありません。');
+  if (typeof manifest.karuraVersion !== 'string') throw brokenManifest('"karuraVersion" is missing.');
   const mode = checkMode(manifest, modeList);
   const { files } = manifest;
   if (!isPlainObject(files) || !Object.values(files).every((hash) => typeof hash === 'string' && SHA256.test(hash))) {
-    throw brokenManifest('"files"の形が正しくありません。');
+    throw brokenManifest('"files" is not in the expected format.');
   }
   return { karuraVersion: manifest.karuraVersion, mode, files: files as Record<string, string> };
 }

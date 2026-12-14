@@ -1,64 +1,64 @@
 ---
 name: karura-mode
-description: KARURAのモード(大規模・中小規模・PoC等)の確認と変更を手伝う。`karura mode`が作る変更の計画を読み、モードを変えると何が起きるかを日本語で説明し、利用者が自分のターミナルで打つコマンドを示す。スキル自身はモードを変えない。「PoCから中規模にしたい」「大規模モードに切り替えて」のようにモードを変えたいと言われたとき、「今のモードは?」「どんなモードがある?」のように今のモードや選べるモードを尋ねられたとき、「モードを変え終わった」のようにモードを変えた後の案内を求められたときに呼び出す。
-argument-hint: "[モードID]"
+description: Helps check and change the KARURA mode (large-scale, small/medium-scale, PoC, etc.). Reads the change plan that `karura mode` produces, explains in the user's language what changing the mode will do, and shows the command the user runs in their own terminal. The skill itself never changes the mode. Use it when the user wants to change the mode ("move from PoC to medium", "switch to the large mode"), asks about the current or available modes ("what mode is this project in?", "which modes are there?"), or asks what to do after changing the mode ("I finished changing the mode").
+argument-hint: "[mode-id]"
 ---
 
-# KARURAのモード変更
+# Changing the KARURA mode
 
-モードを変えるのはCLI(`karura mode <モードID>`)です。CLIは、変更の内容を利用者に確認しながら、Karuraのファイル(スキル・`CLAUDE.md`・成果物フロー 等)を新しいモードの内容に入れ替えます。
+The CLI (`karura mode <mode-id>`) is what changes the mode. It asks the user to confirm the changes, then replaces KARURA's files (skills, `CLAUDE.md`, the artifact flow, etc.) with the versions for the new mode.
 
-このスキルは、CLIの`--dry-run --json`で計画を読み、変更で何が起きるか・利用者が何を失うか・次に何をすればよいかを日本語で説明します。実際の変更は、利用者が別のターミナルで実行します。
+This skill reads the plan with the CLI's `--dry-run --json` and explains what the change will do, what the user could lose, and what to do next. Explain in the language the user is using. The user runs the actual change in a separate terminal.
 
-## 遵守すべき重要ルール
+## Rules you must follow
 
-1. **書き込む`karura`のコマンドを実行しない**: `karura`のコマンドのうち、実行してよいのは`karura mode --json`・`karura mode <モードID> --dry-run --json`・`karura --help`だけにする。モードの変更と導入は、利用者が自分の端末で確認に答えながら行うものであるため。
-2. **ファイルを書き換えない**: Karuraのファイル(`.claude/`・`CLAUDE.md`・成果物フロー 等)と`.karura/`を書き換えない。例外は、利用者に頼まれたときの次の2つだけにする。
-   - モードを変えた後の`*.karura.*`の取り込み(元のファイルの編集と、`*.karura.*`の削除。処理6)
-   - 壊れた`.claude/settings.json`の修理([CLIが失敗したとき](#cliが失敗したとき))。台帳(`.karura/manifest.json`)は書き換えない
-3. **成果物に触らない**: `docs/`配下の成果物を移さない・消さない・作り直さない。作り直しは、利用者が該当のスキルを呼んで行う。
-4. **モードを勧めない**: どのモードがよいかを聞かれても、各モードの説明(`description`)を示すにとどめる。
-5. **CLIの確認の答えを代わりに決めない**: 選択肢ごとに何が起きるかを説明し、どれを選ぶかは利用者に任せる。
-6. **読み取れないことを推測で書かない**: 説明は、CLIの出力(計画のJSON・差分・エラーの表示)と導入先のファイルから読み取れることだけから行う。利用者がファイルを変えた理由などを推測で書かない。
+1. **Do not run `karura` commands that write**: the only `karura` commands you may run are `karura mode --json`, `karura mode <mode-id> --dry-run --json`, and `karura --help`. Changing the mode and installing are things the user does in their own terminal while answering the CLI's questions.
+2. **Do not edit files**: do not edit KARURA's files (`.claude/`, `CLAUDE.md`, the artifact flow, etc.) or `.karura/`. The only exceptions are these two, and only when the user asks:
+   - Merging `*.karura.*` files after the mode change (editing the original file and deleting the `*.karura.*` file; step 6)
+   - Fixing a broken `.claude/settings.json` ([When the CLI fails](#when-the-cli-fails)). Never edit the manifest (`.karura/manifest.json`)
+3. **Do not touch artifacts**: do not move, delete, or recreate the artifacts under `docs/`. The user recreates them by calling the relevant skill.
+4. **Do not recommend a mode**: if asked which mode is best, only show each mode's `description`.
+5. **Do not decide the answers to the CLI's questions**: explain what each choice does, and leave the choice to the user.
+6. **Do not guess**: base every explanation only on the CLI's output (the plan JSON, diffs, and error messages) and the files in the project. Do not guess why the user changed a file.
 
-## 処理
+## Steps
 
-### 1. 今のモードを確かめる
+### 1. Check the current mode
 
-プロジェクトの直下で`karura mode --json`を実行する。プロジェクトの直下は、`.karura/manifest.json`があるフォルダとする。Claude Codeを開いたフォルダに無ければ、親のフォルダを順にたどって探す。どこにも無ければ、Claude Codeを開いたフォルダで実行する(未導入の案内になる)。
+Run `karura mode --json` in the project root. The project root is the folder that contains `.karura/manifest.json`. If the folder where Claude Code was opened does not have it, search the parent folders in order. If none has it, run the command in the folder where Claude Code was opened (the CLI then reports that KARURA is not installed).
 
-成功すると、次の形のJSONが返る。
+On success, it returns JSON like this:
 
 ```json
 {
   "current": "large",
   "modes": [
-    { "id": "large", "label": "大規模開発", "description": "...", "notice": "..." },
+    { "id": "large", "label": "Large-scale development", "description": "...", "notice": "..." },
     { "id": "poc", "label": "PoC", "description": "...", "notice": "..." }
   ]
 }
 ```
 
-- 失敗したら、[CLIが失敗したとき](#cliが失敗したとき)のとおりに案内して終わる
-- 今のモードや選べるモードを尋ねられただけなら、今のモードと、選べるモードを`label`(モードID)と`description`で示して終わる
+- If it fails, follow [When the CLI fails](#when-the-cli-fails) and stop
+- If the user only asked about the current or available modes, show the current mode and the available modes as `label` (mode ID) with their `description`, and stop
 
-### 2. 変更先を決める
+### 2. Decide the target mode
 
-- 利用者がモードを変え終えたと言っているなら、処理6へ進む
-- 引数(`$ARGUMENTS`)か利用者の発言から、変更先のモードが`modes[]`の1つに決まれば、それを使う。発言がモードIDでなくても(「中規模」「PoC」等)、`label`と`description`から1つに決まればよい
-- 利用者が言った今のモード(「PoCから」等)が`current`と違えば、今のモードは`current`であることを伝えたうえで進める
-- 決まらなければ、選べるモードを`label`(モードID)と`description`で示し、利用者に選んでもらう
-- 変更先が今のモード(`current`)と同じなら、すでにそのモードである旨を伝えて終わる
+- If the user says they have finished changing the mode, go to step 6
+- If the argument (`$ARGUMENTS`) or the user's words identify exactly one entry in `modes[]`, use it. The user does not have to say the mode ID ("medium", "PoC", etc.); it is enough if `label` and `description` narrow it down to one
+- If the current mode the user mentions ("from PoC", etc.) differs from `current`, tell them the current mode is `current`, then continue
+- If the target is still unclear, show the available modes as `label` (mode ID) with their `description`, and let the user choose
+- If the target is the same as the current mode (`current`), tell the user the project is already in that mode, and stop
 
-### 3. 計画を読む
+### 3. Read the plan
 
-処理1と同じフォルダで`karura mode <モードID> --dry-run --json`を実行する。何も書き込まないコマンドである。失敗したら、[CLIが失敗したとき](#cliが失敗したとき)のとおりに案内して終わる。
+In the same folder as step 1, run `karura mode <mode-id> --dry-run --json`. This command writes nothing. If it fails, follow [When the CLI fails](#when-the-cli-fails) and stop.
 
-成功すると、次の形のJSONが返る。処理6で使うため、内容を覚えておく。
+On success, it returns JSON like this. Keep it in mind, because step 6 uses it.
 
 ```json
 {
-  "from": { "id": "large", "label": "大規模開発" },
+  "from": { "id": "large", "label": "Large-scale development" },
   "to": { "id": "poc", "label": "PoC", "notice": "..." },
   "files": [
     { "path": ".claude/skills/d1-use-case-list/SKILL.md", "action": "overwrite" },
@@ -73,103 +73,103 @@ argument-hint: "[モードID]"
 }
 ```
 
-| キー | 中身 |
+| Key | Meaning |
 |---|---|
-| `files[].action` | `create`(作る)/ `restore`(利用者が消したKaruraのファイルを、確認なしに作り直す)/ `overwrite`(更新する)/ `skip`(そのまま。利用者が修正したファイルは含まない)/ `delete`(消す)/ `merge`(`.claude/settings.json`に足りない設定を足す)/ `conflict`(利用者に確認する) |
-| `files[].reason` | `conflict`のときだけ。`modified`(利用者が修正した)/ `modified-same`(利用者が修正した、または前回の確認で「残す」を選んだファイルで、Karuraの版が新旧のモードで同じ)/ `modified-unused`(利用者が修正した、新しいモードで使わないファイル)/ `user-created`(Karuraの新しい版と同じパスにある、台帳に無い利用者のファイル。利用者が作ったファイルか、前回の確認で「残す」を選んだファイル) |
-| `files[].diff` | `conflict`のときだけ。`modified`・`modified-same`・`modified-unused`では`-`の側がKaruraが書いた版、`+`の側が利用者の版。`user-created`では`-`の側がKaruraの新しい版、`+`の側が利用者の版。そのパスにフォルダ等のファイルでないものがあるときは空文字 |
-| `artifacts.unused` | 新しいモードで使わなくなる成果物のファイル |
-| `artifacts.changed` | 新旧どちらのモードにもあり、作るスキルの中身が変わる成果物のファイル |
-| `artifacts.missing` | 新しいモードで使うが、まだ無い成果物。`path`は`<…>`を含むことがある |
-| `artifacts.*[].skill` | その成果物を作るスキルの名前。先頭に`/`は付かない |
+| `files[].action` | `create` (create it) / `restore` (recreate a KARURA file the user deleted, without asking) / `overwrite` (update it) / `skip` (leave it; never a file the user modified) / `delete` (delete it) / `merge` (add missing settings to `.claude/settings.json`) / `conflict` (ask the user) |
+| `files[].reason` | Only for `conflict`. `modified` (the user modified it) / `modified-same` (the user modified it, or chose "keep" for it in a previous mode change, and KARURA's version is the same in the old and new modes) / `modified-unused` (the user modified it, and the new mode does not use it) / `user-created` (a user file not in the manifest, at the same path as KARURA's new version: a file the user created, or one they chose to keep in a previous mode change) |
+| `files[].diff` | Only for `conflict`. For `modified`, `modified-same`, and `modified-unused`, the `-` side is the version KARURA wrote and the `+` side is the user's version. For `user-created`, the `-` side is KARURA's new version and the `+` side is the user's version. Empty when something other than a file (such as a folder) is at that path |
+| `artifacts.unused` | Artifact files that the new mode no longer uses |
+| `artifacts.changed` | Artifact files used in both modes, whose skill changes in the new mode |
+| `artifacts.missing` | Artifacts the new mode uses that do not exist yet. `path` may contain `<…>` |
+| `artifacts.*[].skill` | The name of the skill that creates the artifact, without a leading `/` |
 
-### 4. 影響を説明する
+### 4. Explain the impact
 
-計画を次の順に、日本語で説明する。件数が0のものは省く。
+Explain the plan in this order. Leave out anything with no entries.
 
-1. **変更前と変更後のモード**: `from`・`to`の`label`(モードID)
-2. **このモードへ変えるときの案内**: `to.notice`を示す
-3. **確認の対象のファイル**: `action`が`conflict`のファイルを、`reason`の意味(処理3の表)とともに示す。`diff`の`-`の行と`+`の行の両方から、利用者がKaruraの版から何を変えたか(足した・消した・書き換えた)を要約し、確認の答えで何が起きるかを、`reason`ごとに次のとおりに伝える
+1. **The old and new modes**: `label` (mode ID) of `from` and `to`
+2. **Notes for this mode**: show `to.notice`
+3. **Files to review**: show the files whose `action` is `conflict`, with what their `reason` means (the table in step 3). Summarize from both the `-` and `+` lines of `diff` what the user changed from KARURA's version (added, removed, or rewrote). Then explain what each answer does, by `reason`:
 
-   | `reason` | 残す | 上書き |
+   | `reason` | Keep | Overwrite |
    |---|---|---|
-   | `modified`・`user-created` | 利用者のファイルを残し、Karuraの新しい版を`*.karura.*`(例: `SKILL.md`は`SKILL.karura.md`)として横に置く | 利用者のファイルを`.karura/backup/<日時>/`へ写してから、Karuraの版で置き換える |
-   | `modified-same` | 利用者のファイルを、そのまま残す。Karuraの版は新旧のモードで同じなので、`*.karura.*`は新しく置かない | `modified`と同じ |
-   | `modified-unused` | 新しいモードでは使わないが、利用者のファイルとして、そのまま残す | 利用者のファイルを`.karura/backup/<日時>/`へ写してから、消す |
+   | `modified`, `user-created` | Keeps the user's file, and saves KARURA's new version next to it as `*.karura.*` (for example, `SKILL.karura.md` for `SKILL.md`) | Copies the user's file to `.karura/backup/<date-time>/`, then replaces it with KARURA's version |
+   | `modified-same` | Keeps the user's file as it is. KARURA's version is the same in both modes, so no new `*.karura.*` file is saved | Same as `modified` |
+   | `modified-unused` | Keeps the user's file as it is, as the user's own file, even though the new mode does not use it | Copies the user's file to `.karura/backup/<date-time>/`, then deletes it |
 
-   - `modified-same`では、新しいモードの成果物の組み合わせに合うかを、利用者が見直すとよいことを添える
-   - `diff`が空なら、そのパスにフォルダ等のファイルでないものがあることを伝える
-   - `diff`が長いときは、見出しの単位で、どの章を変えたかにとどめる
-4. **入るスキル・外れるスキル・変わるスキル**: `files[]`のうち`.claude/skills/<スキル名>/`配下のものを、スキル名ごとにまとめる。`skip`を除いた操作で次の3つに分け、スキル名で示す。`skip`と、`reason`が`modified-same`の`conflict`しか無いスキルは示さない(Karuraの版が変わらないため。3で説明する)
-   - 入る: すべてが`create`か、`reason`が`user-created`の`conflict`であるスキル。`conflict`を含むなら、「上書き」を選んだときだけ、そのファイルがKaruraの版になることを添える
-   - 外れる: すべてが`delete`か、`reason`が`modified-unused`の`conflict`であるスキル。`conflict`を含むなら、「残す」を選ぶとそのファイルは残り、`SKILL.md`が残ればClaude Codeはそのスキルを読み込み続けることを添える
-   - 変わる: 入る・外れるのどちらでもないスキル。新しいモードでも使い、中身が新しいモードの版に変わることを伝える。`conflict`を含むなら、3と同じく確認の答えで結果が変わることを添える
-5. **スキル以外のKaruraのファイル**: `.claude/skills/`配下以外(`CLAUDE.md`・`.claude/hooks/`・`scripts/`等)で、`action`が`skip`・`conflict`以外のものを、パスと操作で示す。`restore`は、利用者が消したファイルを確認なしに作り直すことを添える
-6. **使わなくなる成果物**: `artifacts.unused`をパスと成果物名(`name`)で示す。移すかどうかは、CLIが尋ねる(処理5の2)
-7. **作り方が変わる成果物**: `artifacts.changed`をパスと成果物名で示す。前のモードのスキルで作ったものなので、新しいモードのスキル(`/<skill>`)での作り直しを検討するよう伝える
-8. **まだ無い成果物**: `artifacts.missing`をパスと成果物名で示し、作るときに呼ぶスキル(`/<skill>`)を添える
-9. **免責**: `disclaimer`を示す
+   - For `modified-same`, add that the user may want to check whether the file still fits the new mode's set of artifacts
+   - If `diff` is empty, tell the user that something other than a file (such as a folder) is at that path
+   - If `diff` is long, only say which sections (headings) were changed
+4. **Skills added, removed, or changed**: group the entries in `files[]` under `.claude/skills/<skill-name>/` by skill name. Using the actions other than `skip`, sort them into the three groups below, and show them by skill name. Leave out skills that only have `skip` or `conflict` with `reason` `modified-same` (KARURA's version does not change; item 3 covers them)
+   - Added: skills where everything is `create` or `conflict` with `reason` `user-created`. If there is a `conflict`, add that the file becomes KARURA's version only if the user chooses "overwrite"
+   - Removed: skills where everything is `delete` or `conflict` with `reason` `modified-unused`. If there is a `conflict`, add that choosing "keep" leaves the file, and that if `SKILL.md` remains, Claude Code keeps loading the skill
+   - Changed: skills that are neither added nor removed. The new mode still uses them, and their contents change to the new mode's version. If there is a `conflict`, add that, as in item 3, the result depends on the answer
+5. **KARURA files other than skills**: show the files outside `.claude/skills/` (`CLAUDE.md`, `.claude/hooks/`, `scripts/`, etc.) whose `action` is neither `skip` nor `conflict`, with their path and action. For `restore`, add that it recreates a file the user deleted, without asking
+6. **Artifacts no longer used**: show `artifacts.unused` with the path and artifact name (`name`). The CLI asks whether to move them (step 5, item 2)
+7. **Artifacts whose skill changes**: show `artifacts.changed` with the path and artifact name. They were made with the previous mode's skill, so suggest considering recreating them with the new mode's skill (`/<skill>`)
+8. **Artifacts that do not exist yet**: show `artifacts.missing` with the path and artifact name, and the skill to call to create each one (`/<skill>`)
+9. **Disclaimer**: show `disclaimer`
 
-### 5. コマンドを示す
+### 5. Show the command
 
-利用者が別のターミナル(PowerShell・コマンドプロンプト・ターミナル 等)で打つコマンドを、コードブロックで示す。Claude Codeの中(`!`で打つコマンド等)では端末にならず、CLIがモードの変更を拒むため、Claude Codeの外で打つよう伝える。
+Show, in a code block, the commands the user types in a separate terminal (PowerShell, Command Prompt, Terminal, etc.). Commands run inside Claude Code (such as with `!`) do not run in a terminal, and the CLI refuses to change the mode there, so tell the user to run them outside Claude Code.
 
-- `cd`の先は、処理1で決めたプロジェクトの直下の絶対パスにし、`"`で囲む(空白を含むパスでも動くように)
-- Windowsでは、PowerShellなら`cd`で、コマンドプロンプトならドライブをまたいでも移れるよう`cd /d`で示す。利用者がどちらを使うか分からなければ、両方を示す
+- Use the absolute path of the project root found in step 1 as the `cd` target, enclosed in `"` (so that paths with spaces work)
+- On Windows, show `cd` for PowerShell, and `cd /d` for Command Prompt so that it can change drives. If you do not know which one the user uses, show both
 
 ```text
 cd "C:\Users\me\project"
 karura mode poc
 ```
 
-あわせて、CLIが次の順に尋ねることと、選択肢ごとに何が起きるかを伝える。どの確認でも、Esc・Ctrl+C・Ctrl+Dでやめられ、Karuraのファイルは何も変わらない(差分のレポート`.karura/reports/mode-change-<日時>.diff`だけは残る)。
+Also tell the user that the CLI asks the following questions in this order, and what each choice does. At any question, Esc, Ctrl+C, or Ctrl+D cancels, and none of KARURA's files change (only the diff report `.karura/reports/mode-change-<date-time>.diff` is left).
 
-1. **確認の対象のファイルの扱い**(`conflict`があるときだけ。すべてのファイルに1つの答えが効き、ファイルごとには選べない)
-   - 残す(1を選ぶ)・上書き(2を選ぶ): 何が起きるかは、`reason`ごとに処理4の3の表のとおり
-   - キャンセル(3を選ぶ): 何も変えずに終わる。Enterだけのときもこれになる
-2. **使わなくなる成果物を移すか**(`artifacts.unused`があるときだけ)
-   - `y`なら`.karura/backup/<日時>/`へ移す。`N`かEnterだけなら、その場に残す。どちらでもモードの変更は続く
-3. **最終確認**
-   - 変更先のモードの案内文と免責の文言が出たあと、変更先のモードIDを打ち込むと変更が始まる。Enterだけならキャンセルになる
+1. **What to do with the files to review** (only when there is a `conflict`. One answer applies to all the files; the user cannot choose per file)
+   - Keep (choose 1) or overwrite (choose 2): what happens depends on `reason`, as in the table in step 4, item 3
+   - Cancel (choose 3): ends without changing anything. Pressing Enter alone also cancels
+2. **Whether to move the artifacts no longer used** (only when there are `artifacts.unused`)
+   - `y` moves them to `.karura/backup/<date-time>/`. `N` or Enter alone leaves them where they are. Either way, the mode change continues
+3. **Final confirmation**
+   - After the new mode's notice and the disclaimer appear, typing the new mode's ID starts the change. Enter alone cancels
 
-退避用のフォルダでは、Claude Codeが読み込まないように、名前が`.claude`のフォルダと`CLAUDE.md`のファイルは、名前の後ろに`.bk`を付けて置かれる(`.claude.bk/`・`CLAUDE.md.bk`)ことも伝える。退避したファイルを戻すときは、`.bk`を外してから写す。
+Also tell the user that, in the backup folder, a folder named `.claude` and a file named `CLAUDE.md` are saved with `.bk` added to their names (`.claude.bk/`, `CLAUDE.md.bk`), so that Claude Code does not load them. To restore a backed-up file, remove `.bk` before copying it back.
 
-CLIは、確認に答え終わってから書き込む前に、対象のファイルが変わっていないかを確かめ、変わっていれば止まる。確認に答えている間は、エディタなどでファイルを変えないよう伝える。
+After the user answers all the questions and before it writes anything, the CLI checks whether the files have changed, and stops if they have. Tell the user not to change files in an editor or elsewhere while answering.
 
-最後に、実行を終えたら知らせてほしいと伝えて、利用者の返事を待つ。
+Finally, ask the user to tell you when they have finished, and wait for their reply.
 
-### 6. 変えた後に案内する
+### 6. After the change
 
-利用者が実行を終えたと伝えたら、次を行う。
+When the user says they have finished, do the following.
 
-1. **モードが変わったかを確かめる**: `karura mode --json`を実行し、`current`が変更先のモードIDかを確かめる。変わっていなければ、CLIに何と表示されたかを尋ね、次のとおりに案内して終わる
+1. **Check that the mode changed**: run `karura mode --json` and check that `current` is the new mode ID. If it is not, ask what the CLI printed, guide the user as below, and stop
 
-   | CLIの表示 | 案内 |
+   | CLI output | Guidance |
    |---|---|
-   | `キャンセルしました。何も変更していません。` | Karuraのファイルも成果物も変わっていない。続けて`差分のレポートは残しています: …`と出たときは、差分のレポートだけが残っている。変えるときは同じコマンドをもう一度実行すればよい |
-   | `エラー: モードの変更では変わる内容を確認するため、ターミナルで実行してください。` | Claude Codeの中ではなく、別のターミナルで実行するよう伝える |
-   | `エラー: KARURAが導入されていません` | `cd`でプロジェクトの直下に移れていない。パスの誤りやドライブの違い(コマンドプロンプトでは`cd /d`が要る)を確かめるよう伝える。`karura init`は勧めない |
-   | `エラー: 確認に答えている間に、次のファイルが変わりました:` | 何も変わっていない。確認の間にファイルが変わり、計画も変わったため、処理3からやり直す |
-   | `エラー: 次のファイルを変更できないため、モードを変えられません:` | 何も変わっていない。並んだファイルと理由(ハードリンク・書き込みの権限 等)を伝え、直してからもう一度実行するよう伝える |
-   | `エラー: モードの変更を、最後まで終えられませんでした。` | 途中で止まった。2行目以降にある次にすること(ほかのアプリでファイルを閉じる 等)を伝え、同じコマンドをもう一度実行すれば最後まで終えられることを伝える |
-   | そのほかの`エラー:`で始まる表示 | [CLIが失敗したとき](#cliが失敗したとき)のとおりに案内する |
+   | `Canceled. Nothing was changed.` | Neither KARURA's files nor the artifacts changed. If `The diff report was kept: …` follows, only the diff report remains. To change the mode, run the same command again |
+   | `Error: Run the mode change in a terminal, so that you can confirm what will change.` | Tell the user to run it in a separate terminal, not inside Claude Code |
+   | `Error: KARURA is not installed in` | The `cd` did not reach the project root. Tell the user to check the path and the drive (Command Prompt needs `cd /d`). Do not suggest `karura init` |
+   | `Error: The following files changed while you were answering:` | Nothing changed. Files changed during the questions, so the plan changed too. Start again from step 3 |
+   | `Error: Cannot change the mode because the following files cannot be written:` | Nothing changed. Tell the user the listed files and reasons (hard link, write permission, etc.), and to fix them and run the command again |
+   | `Error: Could not finish changing the mode.` | The change stopped partway. Tell the user the next step shown from the second line on (such as closing the file in another app), and that running the same command again finishes the change |
+   | Any other output starting with `Error:` | Follow [When the CLI fails](#when-the-cli-fails) |
 
-2. **`*.karura.*`の取り込みを案内する**: `.karura/manifest.json`の`files`のキーに`*.karura.*`のパス(例: `.claude/skills/d1-use-case-list/template.karura.md`)があれば、元のファイル(例: `template.md`)と読み比べ、何が違うかを説明する。Karuraの版の変更を元のファイルに取り込んでから、`*.karura.*`を消すよう案内する。取り込みの編集と`*.karura.*`の削除は、利用者に頼まれたときだけ行う
-3. **成果物を案内する**: 処理3で読んだ計画の`artifacts.changed`と`artifacts.missing`を、計画に並んでいる順に、呼ぶスキル(`/<skill>`)とともに示す
-4. **セッションの開き直しを勧める**: 変わったスキルと`CLAUDE.md`を確実に読み込ませるため、Claude Codeの新しいセッションで作業を続けるよう伝える
+2. **Guide merging `*.karura.*` files**: if the keys of `files` in `.karura/manifest.json` include `*.karura.*` paths (for example, `.claude/skills/d1-use-case-list/template.karura.md`), compare each with its original file (for example, `template.md`) and explain the differences. Tell the user to merge the changes in KARURA's version into the original file, then delete the `*.karura.*` file. Edit the file to merge or delete the `*.karura.*` file only when the user asks
+3. **Guide the artifacts**: show `artifacts.changed` and `artifacts.missing` from the plan read in step 3, in the order they appear in the plan, with the skill to call (`/<skill>`)
+4. **Suggest a new session**: tell the user to continue in a new Claude Code session, so that the changed skills and `CLAUDE.md` are loaded
 
-会話が途切れて処理3の計画が手元に無いとき(新しいセッションで呼ばれたとき等)は、3を省く。モードを変えた後に`--dry-run`を実行しても、同じモードの指定になり、空の計画しか返らないため。
+If the plan from step 3 is not available because the conversation was interrupted (for example, the skill was called in a new session), skip item 3. Running `--dry-run` after the mode change targets the current mode, so it only returns an empty plan.
 
-## CLIが失敗したとき
+## When the CLI fails
 
-CLIの終了コードと、標準エラー出力の1行目から失敗の種類を見分け、次のとおりに案内する。
+Identify the kind of failure from the CLI's exit code and the first line of standard error, and guide the user as follows.
 
-| CLIの結果 | 見分け方 | 案内 |
+| CLI result | How to tell | Guidance |
 |---|---|---|
-| `karura`コマンドが無い | `command not found`・`is not recognized`等 | KARURAをインストールするコマンドを示す。バージョンは`.karura/manifest.json`の`karuraVersion`に合わせる(`npm install -g @acceler-digital/karura@<バージョン>`)。`manifest.json`が無ければ、バージョンを付けずに示す |
-| インストールしたKARURAが古い | 終了コード2で、`Unknown command: mode`・`Unknown option '--json'`等 | モードに対応していないバージョンであること。`karura`コマンドが無いときと同じく、`karuraVersion`のバージョンを入れ直すコマンドを示す |
-| 未導入 | `エラー: KARURAが導入されていません` | 処理1で`.karura/manifest.json`が見つからなかったなら、モードの変更ではなく、導入になること。別のターミナルで`karura init --mode <モードID>`を実行するよう示す。選べるモードは`karura --help`の「モード」で確かめられる |
-| 導入したときとバージョンが違う | `エラー: このプロジェクトはKARURA` | 表示の2行目にある、導入したバージョンを入れ直すコマンドを示す |
-| 設定ファイルが壊れている | `エラー: .karura/manifest.jsonが壊れています`・`エラー: .claude/settings.jsonが壊れています` | 表示の2行目の直し方を伝える。台帳(`manifest.json`)が壊れているときは、どのモードで導入したかを利用者に尋ね、別のターミナルで`karura init --mode <モードID>`を実行して入れ直すよう示す。`settings.json`は、JSONのどこが壊れているかを示し、利用者に頼まれたら直してよい(遵守すべき重要ルール2) |
-| KARURAのパッケージの不備 | `エラー: モード「`で始まり`で導入するファイルを作れませんでした。`で終わる表示・`エラー: module/modes.json` | 利用者の環境ではなく、KARURAのパッケージの不備であること。CLIの表示をそのまま示し、KARURAの開発元(https://github.com/Acceler-Digital/karura/issues)に知らせるよう案内する |
-| そのほか | — | CLIの表示をそのまま示し、2行目以降にある次にすることを伝える |
+| The `karura` command does not exist | `command not found`, `is not recognized`, etc. | Show the command to install KARURA. Match the version to `karuraVersion` in `.karura/manifest.json` (`npm install -g @acceler-digital/karura@<version>`). If there is no `manifest.json`, show the command without a version |
+| The installed KARURA is too old | Exit code 2, with `Unknown command: mode`, `Unknown option '--json'`, etc. | The installed version does not support modes. As when the `karura` command does not exist, show the command to reinstall the `karuraVersion` version |
+| Not installed | `Error: KARURA is not installed in` | If step 1 did not find `.karura/manifest.json`, this is an install, not a mode change. Tell the user to run `karura init --mode <mode-id>` in a separate terminal. The available modes are listed under "Modes" in `karura --help` |
+| The version differs from the one installed | `Error: This project was installed with KARURA` | Show the command on the second line of the output, which reinstalls the version that was installed |
+| A settings file is broken | `Error: .karura/manifest.json is broken`, `Error: .claude/settings.json is broken` | Tell the user the fix shown on the second line. If the manifest (`manifest.json`) is broken, ask the user which mode they installed, and tell them to reinstall with `karura init --mode <mode-id>` in a separate terminal. For `settings.json`, show where the JSON is broken; you may fix it if the user asks (rule 2) |
+| A defect in the KARURA package | Output starting with `Error: Could not build the files to install`, `Error: Cannot read module/modes.json`, or `Error: module/modes.json is broken` | This is a defect in the KARURA package, not in the user's environment. Show the CLI's output as it is, and tell the user to report it to the KARURA developers (https://github.com/Acceler-Digital/karura/issues) |
+| Anything else | — | Show the CLI's output as it is, and tell the user the next step shown from the second line on |

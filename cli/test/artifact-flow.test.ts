@@ -81,7 +81,7 @@ describe('成果物フローの読み取り', () => {
 
   test('draw.io のデータやフェーズ枠が無ければ、読めないとして止める', () => {
     assert.throws(() => readArtifactFlowBoxes('<svg></svg>'), ArtifactFlowError);
-    assert.throws(() => readArtifactFlowBoxes(makeFlowSvg(['成果物'], { frames: false })), /フェーズの枠/);
+    assert.throws(() => readArtifactFlowBoxes(makeFlowSvg(['成果物'], { frames: false })), /No phase frames/);
   });
 });
 

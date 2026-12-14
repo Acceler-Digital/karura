@@ -56,7 +56,7 @@ function parseXml(xml: string): XmlElement {
     if (cdata !== undefined) {
       current.text += cdata;
     } else if (closingName !== undefined) {
-      if (current.name !== closingName) throw new ArtifactFlowError(`draw.ioのデータが、XMLとして正しくありません(</${closingName}>が想定外の位置にあります)`);
+      if (current.name !== closingName) throw new ArtifactFlowError(`The draw.io data is not valid XML (</${closingName}> is in an unexpected place)`);
       stack.pop();
     } else if (openingName !== undefined) {
       const attributes: Record<string, string> = {};
@@ -68,9 +68,9 @@ function parseXml(xml: string): XmlElement {
       if (!selfClosing) stack.push(element);
     }
   }
-  if (stack.length !== 1) throw new ArtifactFlowError(`draw.ioのデータが、XMLとして正しくありません(<${stack[stack.length - 1]!.name}>が閉じていません)`);
+  if (stack.length !== 1) throw new ArtifactFlowError(`The draw.io data is not valid XML (<${stack[stack.length - 1]!.name}> is not closed)`);
   const [top] = root.children;
-  if (!top) throw new ArtifactFlowError('draw.ioのデータが空です');
+  if (!top) throw new ArtifactFlowError('The draw.io data is empty');
   return top;
 }
 
@@ -79,10 +79,10 @@ const childNamed = (element: XmlElement, name: string) => element.children.find(
 /** SVG の content 属性から、draw.io の mxGraphModel を取り出す。圧縮されていれば展開する */
 function readGraphModel(svg: string): XmlElement {
   const content = /\scontent="([^"]*)"/.exec(svg)?.[1];
-  if (content === undefined) throw new ArtifactFlowError('draw.ioのデータ(content属性)が見つかりません');
+  if (content === undefined) throw new ArtifactFlowError('The draw.io data (the content attribute) was not found');
   const mxfile = parseXml(decodeEntities(content));
   const diagram = mxfile.name === 'diagram' ? mxfile : childNamed(mxfile, 'diagram');
-  if (!diagram) throw new ArtifactFlowError('draw.ioのデータに、図がありません');
+  if (!diagram) throw new ArtifactFlowError('The draw.io data has no diagram');
   const model = childNamed(diagram, 'mxGraphModel');
   if (model) return model;
   try {
@@ -90,7 +90,7 @@ function readGraphModel(svg: string): XmlElement {
     return parseXml(decodeURIComponent(inflated));
   } catch (error) {
     if (error instanceof ArtifactFlowError) throw error;
-    throw new ArtifactFlowError('圧縮されたdraw.ioのデータを読めません');
+    throw new ArtifactFlowError('Cannot read the compressed draw.io data');
   }
 }
 
@@ -176,7 +176,7 @@ export function readArtifactFlowBoxes(svg: string): ArtifactFlowBox[] {
     if (cell.vertex && text && !cell.style.includes('edgeLabel')) boxes.push({ ...cell, text });
   }
   const frames = boxes.filter((box) => PHASE_LABEL.test(box.text));
-  if (frames.length === 0) throw new ArtifactFlowError('フェーズの枠(「D<番号>」という名前の箱)が見つかりません');
+  if (frames.length === 0) throw new ArtifactFlowError('No phase frames (boxes named "D<number>") were found');
 
   const artifacts: ArtifactFlowBox[] = [];
   for (const box of boxes) {

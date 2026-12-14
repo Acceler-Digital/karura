@@ -50,8 +50,8 @@ const NOT_A_FILE = 'not-a-regular-file';
 
 /** 全モード共通の免責の文言(仕様書 §7.8)。ここにだけ定義する */
 export const DISCLAIMER =
-  'KARURAは、既存の成果物を作り直しません。前のモードで作った成果物は、新しいモードのスキルに合わないことがあります。\n' +
-  '成果物の見直しと作り直しは、利用者が行ってください。';
+  'KARURA does not recreate existing artifacts. Artifacts made in the previous mode may not fit the skills of the new mode.\n' +
+  'Reviewing and recreating artifacts is up to you.';
 
 /** Karura のファイルへの操作(仕様書 §7.3) */
 export type FileAction = 'create' | 'restore' | 'overwrite' | 'skip' | 'delete' | 'merge' | 'conflict';
@@ -181,8 +181,8 @@ const NODE_FILE_OPERATIONS: FileOperations = {
 export function readManifestForModeChange(targetDir: string, modeList = loadModes()): Manifest {
   const manifest = readManifest(targetDir, modeList);
   if (manifest.karuraVersion !== VERSION) {
-    throw new KaruraError(`このプロジェクトはKARURA ${manifest.karuraVersion}で導入されていますが、実行しているのはKARURA ${VERSION}です。`, [
-      `モードを変えるには、先に同じバージョンを入れてください: npm install -g ${PACKAGE_NAME}@${manifest.karuraVersion}`,
+    throw new KaruraError(`This project was installed with KARURA ${manifest.karuraVersion}, but you are running KARURA ${VERSION}.`, [
+      `To change the mode, first install the same version: npm install -g ${PACKAGE_NAME}@${manifest.karuraVersion}`,
     ]);
   }
   return manifest;
@@ -347,8 +347,8 @@ export function planModeChange(
       // 3 は新しいモードの版と、6・10 は今のモードで Karura が書いた版と比べる(仕様書 §7.7)。
       // 7 は、Karura が前回書いた版と新しいモードの版が同じなので、新しいモードの版と比べる
       const karuraFile = reason === 'user-created' || reason === 'modified-same' ? newFile : oldFiles.get(target);
-      const karuraLabel = reason === 'user-created' ? `${target} (${toMode}モードのKARURAの版)` : `${target} (${fromMode}モードでKARURAが書いた版)`;
-      const diffSource = { karuraContent: karuraFile?.content ?? Buffer.alloc(0), karuraLabel, userContent: current.content, userLabel: `${target} (手元のファイル)` };
+      const karuraLabel = reason === 'user-created' ? `${target} (KARURA's version for the ${toMode} mode)` : `${target} (written by KARURA in the ${fromMode} mode)`;
+      const diffSource = { karuraContent: karuraFile?.content ?? Buffer.alloc(0), karuraLabel, userContent: current.content, userLabel: `${target} (your file)` };
       return { path: target, action: 'conflict', reason, diffSource, newFile };
     };
     // 新しいモードの版が、Karura が前回書いた版と同じか。比べるのはファイルごとの中身で、パッケージのバージョンではない
@@ -400,7 +400,7 @@ export function planModeChange(
     else {
       const merged = mergeSettings(newSettings.content, current.content);
       // 利用者の設定を失わないよう、JSON として読めなければ、計画を作る前に止める(仕様書 §9.3)
-      if (!merged) throw new KaruraError(`${SETTINGS_FILE}が壊れています: JSONとして読めません。`, ['ファイルのJSONを直してから、もう一度実行してください。']);
+      if (!merged) throw new KaruraError(`${SETTINGS_FILE} is broken: not valid JSON.`, ['Fix the JSON in the file, then run again.']);
       settings = { ...merged, executable: newSettings.executable };
     }
   }
@@ -464,7 +464,7 @@ export function toPlanJson(plan: ModeChangePlan) {
     to: { id: plan.to.id, label: plan.to.label, notice: plan.to.notice },
     files: listPlannedOperations(plan).map((operation) => (operation.reason ? { ...operation, diff: diffs.get(operation.path) ?? '' } : operation)),
     artifacts: plan.artifacts,
-    disclaimer: DISCLAIMER.replaceAll('\n', ''),
+    disclaimer: DISCLAIMER.replaceAll('\n', ' '),
   };
 }
 
@@ -503,11 +503,11 @@ export function writeReport(plan: ModeChangePlan, stamp: string, now = new Date(
   const reportPath = reportPathOf(stamp);
   const [year, month, day, hours, minutes, seconds] = dateParts(now);
   const header = [
-    '# KARURAのモード変更の差分レポート',
-    `# 変更前: ${formatMode(plan.from)}`,
-    `# 変更後: ${formatMode(plan.to)}`,
-    `# KARURAのバージョン: ${VERSION}`,
-    `# 作成日時: ${year}-${month}-${day} ${hours}:${minutes}:${seconds}`,
+    '# KARURA mode change diff report',
+    `# From: ${formatMode(plan.from)}`,
+    `# To: ${formatMode(plan.to)}`,
+    `# KARURA version: ${VERSION}`,
+    `# Created: ${year}-${month}-${day} ${hours}:${minutes}:${seconds}`,
     '',
   ].join('\n');
   const absolutePath = path.join(plan.targetDir, reportPath);
@@ -515,9 +515,9 @@ export function writeReport(plan: ModeChangePlan, stamp: string, now = new Date(
     fs.mkdirSync(path.dirname(absolutePath), { recursive: true });
     fs.writeFileSync(absolutePath, `${header}\n${conflicts.map(diffOf).join('\n')}`);
   } catch (error) {
-    throw new KaruraError(`差分のレポートを書けません: ${describeError(error)}`, [
+    throw new KaruraError(`Cannot write the diff report: ${describeError(error)}`, [
       `  ${reportPath}`,
-      `${REPORTS_DIR}/に書き込めるようにしてから、もう一度実行してください。`,
+      `Make ${REPORTS_DIR}/ writable, then run again.`,
     ]);
   }
   return reportPath;
@@ -607,9 +607,9 @@ function assertUnchangedSincePlan(plan: ModeChangePlan, answers: ModeChangeAnswe
     .filter(([relativePath, hash]) => !untouched.has(relativePath) && readCurrentFile(plan.targetDir, relativePath).hash !== hash)
     .map(([relativePath]) => relativePath);
   if (changed.length === 0) return;
-  throw new KaruraError('確認に答えている間に、次のファイルが変わりました:', [
+  throw new KaruraError('The following files changed while you were answering:', [
     ...changed.map((relativePath) => `  ${relativePath}`),
-    '同じコマンドをもう一度実行し、新しい計画を確かめてください。',
+    'Run the same command again, and check the new plan.',
   ]);
 }
 
@@ -635,9 +635,9 @@ function assertWritable(plan: ModeChangePlan, operations: Operations, backupDir:
     if (reason) problems.set(backupDir, reason);
   }
   if (problems.size === 0) return;
-  throw new KaruraError('次のファイルを変更できないため、モードを変えられません:', [
+  throw new KaruraError('Cannot change the mode because the following files cannot be written:', [
     ...[...problems].map(([problemPath, reason]) => `  ${problemPath} (${reason})`),
-    '直すか削除してから、もう一度実行してください。',
+    'Fix or remove them, then run again.',
   ]);
 }
 
@@ -650,9 +650,9 @@ function describeError(error: unknown): string {
 
 function nextStepFor(error: unknown): string {
   const code = (error as NodeJS.ErrnoException | null)?.code;
-  if (code === 'EBUSY' || code === 'EPERM') return 'ファイルを使っているアプリを閉じてから、同じコマンドをもう一度実行し、最後まで終えてください。';
-  if (code === 'ENOSPC') return 'ディスクの空きを増やしてから、同じコマンドをもう一度実行し、最後まで終えてください。';
-  return '同じコマンドをもう一度実行し、最後まで終えてください。';
+  if (code === 'EBUSY' || code === 'EPERM') return 'Close any app that is using the file, then run the same command again to finish.';
+  if (code === 'ENOSPC') return 'Free up disk space, then run the same command again to finish.';
+  return 'Run the same command again to finish.';
 }
 
 // 消したことで空になったフォルダを、導入先の直下に達するか、空でないフォルダに当たるまで消す
@@ -691,10 +691,10 @@ export function applyModeChange(
       // 退避の途中で失敗したときは、すべてを写せていないので、退避用のフォルダの行を出さない
       const backupExists = changed && backupDir !== null && fs.existsSync(path.join(targetDir, backupDir));
       throw new KaruraError(
-        'モードの変更を、最後まで終えられませんでした。',
+        'Could not finish changing the mode.',
         [
-          `  ${relativePath}を${verb}できませんでした: ${describeError(error)}`,
-          ...(backupExists ? [`手元のファイルは、${backupDir}に退避してあります。`] : []),
+          `  Could not ${verb} ${relativePath}: ${describeError(error)}`,
+          ...(backupExists ? [`Your files are backed up in ${backupDir}.`] : []),
           nextStepFor(error),
         ],
         { changed },
@@ -706,7 +706,7 @@ export function applyModeChange(
   // 1. 退避: 上書き・削除する利用者のファイルと、今の台帳を写す
   if (backupDir !== null) {
     for (const backupPath of [...operations.backups, MANIFEST_FILE]) {
-      run('退避', backupPath, () => {
+      run('back up', backupPath, () => {
         ensureParent(toBackup(backupPath));
         fileOperations.copyFile(absolute(backupPath), toBackup(backupPath));
       });
@@ -715,7 +715,7 @@ export function applyModeChange(
   changed = true;
   // 2. 書き込み
   for (const { path: writePath, content, executable } of operations.writes) {
-    run('書き込み', writePath, () => {
+    run('write', writePath, () => {
       ensureParent(absolute(writePath));
       fileOperations.writeFile(absolute(writePath), content);
       if (executable) addExecutePermission(absolute(writePath));
@@ -723,14 +723,14 @@ export function applyModeChange(
   }
   // 3. 削除
   for (const deletePath of operations.deletes) {
-    run('削除', deletePath, () => {
+    run('delete', deletePath, () => {
       fileOperations.rm(absolute(deletePath));
       removeEmptyParents(targetDir, absolute(deletePath));
     });
   }
   // 4. 成果物の移動
   for (const movePath of operations.moves) {
-    run('移動', movePath, () => {
+    run('move', movePath, () => {
       ensureParent(toBackup(movePath));
       fileOperations.rename(absolute(movePath), toBackup(movePath));
     });
@@ -738,6 +738,6 @@ export function applyModeChange(
   // 5. 台帳。新しいモードとハッシュを、最後に 1 回で書く。途中で止まったときは台帳が前のモードのまま残り、
   // もう一度実行すれば同じ手順が動く(仕様書 §7.10)
   const manifestFiles = Object.fromEntries(Object.entries(operations.manifestFiles).sort(([a], [b]) => compareCodePoints(a, b)));
-  run('書き込み', MANIFEST_FILE, () => fileOperations.writeFile(absolute(MANIFEST_FILE), manifestContent(plan.to.id, manifestFiles)));
+  run('write', MANIFEST_FILE, () => fileOperations.writeFile(absolute(MANIFEST_FILE), manifestContent(plan.to.id, manifestFiles)));
   return { backupDir, karuraCopies: operations.karuraCopies };
 }

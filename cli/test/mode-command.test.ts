@@ -37,8 +37,8 @@ describe('karura mode(今のモードの表示)', () => {
   test('今のモードに * を付けて、選べるモードを示す', () => {
     const result = runMode(installLarge());
     assertExitCode(result, 0);
-    assert.match(result.stdout, /^今のモード: 大規模開発\(large\)\n\nモード:\n\* large {11}大規模開発\n {2}medium {10}/);
-    assert.match(result.stdout, /モードを変えるには、次を実行してください: karura mode <mode-id>/);
+    assert.match(result.stdout, /^Current mode: Large-scale development \(large\)\n\nModes:\n\* large {11}Large-scale development\n {2}medium {10}/);
+    assert.match(result.stdout, /To change the mode, run: karura mode <mode-id>/);
   });
 
   test('--json なら、今のモードと modes.json の一覧を出す', () => {
@@ -51,7 +51,7 @@ describe('karura mode(今のモードの表示)', () => {
     const dir = makeTempDir();
     const result = runMode(dir);
     assertExitCode(result, 1);
-    assert.equal(result.stderr, `エラー: KARURAが導入されていません: ${dir}\n導入するには、次を実行してください: karura init --mode <mode-id>\n何も変更していません。\n`);
+    assert.equal(result.stderr, `Error: KARURA is not installed in ${dir}\nTo install it, run: karura init --mode <mode-id>\nNothing was changed.\n`);
   });
 
   test('台帳が壊れていて今のモードが分からなければ、モードを指定して入れ直すコマンドを示して止める', () => {
@@ -59,16 +59,16 @@ describe('karura mode(今のモードの表示)', () => {
     const { mode, ...withoutMode } = readJson(dir, MANIFEST_FILE);
     assert.equal(mode, 'large');
     for (const [content, reason] of [
-      ['{', 'JSONとして読めません。'],
-      [JSON.stringify(withoutMode), '"mode"がありません。'],
-      [JSON.stringify({ ...withoutMode, mode: 'huge' }), '"mode"は、large, medium, pocのどれかにしてください。'],
+      ['{', 'not valid JSON.'],
+      [JSON.stringify(withoutMode), '"mode" is missing.'],
+      [JSON.stringify({ ...withoutMode, mode: 'huge' }), '"mode" must be one of: large, medium, poc.'],
     ] as const) {
       writeFile(dir, MANIFEST_FILE, content);
       const result = runMode(dir);
       assertExitCode(result, 1);
       assert.equal(
         result.stderr,
-        `エラー: .karura/manifest.jsonが壊れています: ${reason}\n導入したときのモードで入れ直すには、次を実行してください: karura init --mode <mode-id>\n何も変更していません。\n`,
+        `Error: .karura/manifest.json is broken: ${reason}\nTo reinstall in the mode you installed, run: karura init --mode <mode-id>\nNothing was changed.\n`,
       );
     }
     // 案内のとおり、モードを指定した init で入れ直せる
@@ -83,7 +83,7 @@ describe('karura mode <モード ID>(モードの変更)', () => {
     const dir = installLarge();
     const result = runMode(dir, 'large');
     assertExitCode(result, 0);
-    assert.equal(result.stdout, 'モードはすでに大規模開発(large)です。何も変更していません。\n');
+    assert.equal(result.stdout, 'The mode is already Large-scale development (large). Nothing was changed.\n');
     const json = JSON.parse(runMode(dir, 'large', '--dry-run', '--json').stdout);
     assert.deepEqual([json.files, json.artifacts], [[], { unused: [], changed: [], missing: [] }]);
   });
@@ -94,7 +94,7 @@ describe('karura mode <モード ID>(モードの変更)', () => {
     assertExitCode(result, 1);
     assert.equal(
       result.stderr,
-      'エラー: モードの変更では変わる内容を確認するため、ターミナルで実行してください。\n変わる内容を見るには、次を実行してください: karura mode poc --dry-run\n何も変更していません。\n',
+      'Error: Run the mode change in a terminal, so that you can confirm what will change.\nTo see what will change, run: karura mode poc --dry-run\nNothing was changed.\n',
     );
     assert.equal(readJson(dir, MANIFEST_FILE).mode, 'large');
   });
@@ -103,9 +103,9 @@ describe('karura mode <モード ID>(モードの変更)', () => {
     const dir = installLarge();
     const result = runMode(dir, 'poc', '--dry-run');
     assertExitCode(result, 0);
-    assert.match(result.stdout, /^モードを変えます: 大規模開発\(large\) -> PoC\(poc\)\n/);
-    assert.match(result.stdout, /PoCで使うが、まだ無い成果物\n {2}docs\/D1\.business-requirements\/business-requirement-document\.md {2}\(\/d1-business-requirement-document\)/);
-    assert.match(result.stdout, /ドライランのため、何も書き込んでいません: /);
+    assert.match(result.stdout, /^Mode change: Large-scale development \(large\) -> PoC \(poc\)\n/);
+    assert.match(result.stdout, /Artifacts used in PoC that do not exist yet\n {2}docs\/D1\.business-requirements\/business-requirement-document\.md {2}\(\/d1-business-requirement-document\)/);
+    assert.match(result.stdout, /Dry run: nothing was written to /);
     assert.ok(!exists(dir, '.karura/reports'));
     assert.equal(readJson(dir, MANIFEST_FILE).mode, 'large');
   });
@@ -116,7 +116,7 @@ describe('karura mode <モード ID>(モードの変更)', () => {
     const result = runMode(dir, 'poc', '--dry-run', '--json');
     assertExitCode(result, 0);
     const json = JSON.parse(result.stdout);
-    assert.deepEqual(json.from, { id: 'large', label: '大規模開発' });
+    assert.deepEqual(json.from, { id: 'large', label: 'Large-scale development' });
     assert.deepEqual(json.to, { id: 'poc', label: 'PoC', notice: MODES.find(({ id }) => id === 'poc')!.notice });
     const claudeMd = json.files.find((file: { path: string }) => file.path === 'CLAUDE.md');
     assert.equal(claudeMd.action, 'conflict');
@@ -126,17 +126,17 @@ describe('karura mode <モード ID>(モードの変更)', () => {
     assert.equal(actionOf('.claude/settings.json'), 'skip');
     assert.equal(actionOf('.gitattributes'), 'skip');
     assert.ok(json.artifacts.missing.some((artifact: { skill: string }) => artifact.skill === 'd1-business-requirement-document'));
-    assert.match(json.disclaimer, /^KARURAは、既存の成果物を作り直しません。前のモードで作った成果物は、.*あります。成果物の見直しと作り直しは/);
+    assert.match(json.disclaimer, /^KARURA does not recreate existing artifacts\. Artifacts made in the previous mode may not fit the skills of the new mode\. Reviewing and recreating/);
   });
 
   test('最終確認でモード ID を打ち込むと、モードを変える', () => {
     const dir = installLarge();
     const result = switchInTerminal(dir, 'pco\npoc\n');
     assertExitCode(result, 0);
-    assert.match(result.stdout, /大規模開発\(large\)からPoC\(poc\)へ、モードを変えます。/);
-    assert.match(result.stdout, /KARURAは、既存の成果物を作り直しません。/);
-    assert.match(result.stdout, /「poc」と入力するか、Enterだけ押してキャンセルしてください。/);
-    assert.match(result.stdout, /モードをPoC\(poc\)に変えました/);
+    assert.match(result.stdout, /Changing the mode from Large-scale development \(large\) to PoC \(poc\)\./);
+    assert.match(result.stdout, /KARURA does not recreate existing artifacts\./);
+    assert.match(result.stdout, /Type "poc", or press Enter to cancel\./);
+    assert.match(result.stdout, /Changed the mode to PoC \(poc\)/);
     assert.equal(readJson(dir, MANIFEST_FILE).mode, 'poc');
     assert.match(runMode(dir).stdout, /^\* poc /m);
   });
@@ -156,8 +156,8 @@ describe('karura mode <モード ID>(モードの変更)', () => {
     makeUserCreatedFile(dir, 'CLAUDE.md', '# 自分の規約\n');
     const result = switchInTerminal(dir, '\n');
     assertExitCode(result, 1);
-    const reportPath = /差分のレポートは残しています: (\S+)\n/.exec(result.stdout)?.[1];
-    assert.match(result.stdout, /キャンセルしました。何も変更していません。\n差分のレポートは残しています: /);
+    const reportPath = /The diff report was kept: (\S+)\n/.exec(result.stdout)?.[1];
+    assert.match(result.stdout, /Canceled\. Nothing was changed\.\nThe diff report was kept: /);
     assert.ok(reportPath && exists(dir, reportPath), result.stdout);
   });
 
@@ -166,11 +166,11 @@ describe('karura mode <モード ID>(モードの変更)', () => {
     makeUserCreatedFile(dir, 'CLAUDE.md', '# 自分の規約\n');
     const result = switchInTerminal(dir, '1\npoc\n');
     assertExitCode(result, 0);
-    assert.match(result.stdout, /確認 {6}CLAUDE\.md \(手元で作ったファイル\)/);
-    const reportPath = /差分のレポートで確かめられます: (\S+)/.exec(result.stdout)?.[1];
+    assert.match(result.stdout, /review {7}CLAUDE\.md \(you created this file\)/);
+    const reportPath = /You can review your changes in the diff report: (\S+)/.exec(result.stdout)?.[1];
     assert.ok(reportPath && exists(dir, reportPath), result.stdout);
-    assert.match(result.stdout, /1\) 手元のファイルを残し、KARURAの新しい版を横に置く\(例: CLAUDE\.md -> CLAUDE\.karura\.md\)/);
-    assert.match(result.stdout, /KARURAの版を手元のファイルに取り込んで/);
+    assert.match(result.stdout, /1\) Keep your files, and save KARURA's new versions next to them \(e\.g\. CLAUDE\.md -> CLAUDE\.karura\.md\)/);
+    assert.match(result.stdout, /Merge KARURA's versions into your files/);
     assert.equal(readText(dir, 'CLAUDE.md'), '# 自分の規約\n');
     assert.ok(exists(dir, 'CLAUDE.karura.md'));
   });
@@ -181,10 +181,10 @@ describe('karura mode <モード ID>(モードの変更)', () => {
     writeFile(dir, 'CLAUDE.md', '# 修正した規約\n');
     const result = switchInTerminal(dir, '1\npoc\n');
     assertExitCode(result, 0);
-    assert.match(result.stdout, /確認 {6}CLAUDE\.md \(手元で変更したファイル。KARURAの版は変わらない\)/);
-    assert.match(result.stdout, /差分のレポートで確かめられます: /);
-    assert.match(result.stdout, /1\) 手元のファイルを、そのまま残す\n/);
-    assert.doesNotMatch(result.stdout, /KARURAの版を手元のファイルに取り込んで/, '横に置くものが無ければ、取り込みを案内しない');
+    assert.match(result.stdout, /review {7}CLAUDE\.md \(you modified this file; KARURA's version has not changed\)/);
+    assert.match(result.stdout, /You can review your changes in the diff report: /);
+    assert.match(result.stdout, /1\) Keep your files as they are\n/);
+    assert.doesNotMatch(result.stdout, /Merge KARURA's versions into your files/, '横に置くものが無ければ、取り込みを案内しない');
     assert.equal(readText(dir, 'CLAUDE.md'), '# 修正した規約\n');
     assert.ok(!exists(dir, 'CLAUDE.karura.md'));
     assert.equal(readJson(dir, MANIFEST_FILE).files['CLAUDE.md'], recordedHash, '次のモード変更でも、修正したファイルと分かるよう、Karura の版のハッシュを残す');
@@ -196,8 +196,8 @@ describe('karura mode <モード ID>(モードの変更)', () => {
     writeFile(dir, '.claude/skills/d1-actor-list/SKILL.md', '# 修正したスキル\n');
     const result = switchInTerminal(dir, '\n');
     assertExitCode(result, 1);
-    assert.match(result.stdout, /確認 {6}\.claude\/skills\/d1-actor-list\/SKILL\.md \(手元で変更したファイル。KARURAの版は変わらない\)/);
-    assert.match(result.stdout, /1\) 手元のファイルを残し、KARURAの新しい版があるファイルは、その版を横に置く\(例: CLAUDE\.md -> CLAUDE\.karura\.md\)\n/);
+    assert.match(result.stdout, /review {7}\.claude\/skills\/d1-actor-list\/SKILL\.md \(you modified this file; KARURA's version has not changed\)/);
+    assert.match(result.stdout, /1\) Keep your files, and save KARURA's new version next to each file that has one \(e\.g\. CLAUDE\.md -> CLAUDE\.karura\.md\)\n/);
   });
 
   test('導入したときとバージョンが違えば、同じバージョンを入れるコマンドを示して止める', () => {
@@ -206,8 +206,8 @@ describe('karura mode <モード ID>(モードの変更)', () => {
     writeFile(dir, MANIFEST_FILE, JSON.stringify({ ...manifest, karuraVersion: '0.0.1' }));
     const result = runMode(dir, 'poc', '--dry-run');
     assertExitCode(result, 1);
-    assert.match(result.stderr, /^エラー: このプロジェクトはKARURA 0\.0\.1で導入されていますが、実行しているのはKARURA /);
-    assert.match(result.stderr, /先に同じバージョンを入れてください: npm install -g @acceler-digital\/karura@0\.0\.1\n/);
+    assert.match(result.stderr, /^Error: This project was installed with KARURA 0\.0\.1, but you are running KARURA /);
+    assert.match(result.stderr, /first install the same version: npm install -g @acceler-digital\/karura@0\.0\.1\n/);
   });
 
   test('manifest.json が壊れていれば、作り直すコマンドを示して止める', () => {
@@ -217,7 +217,7 @@ describe('karura mode <モード ID>(モードの変更)', () => {
     assertExitCode(result, 1);
     assert.equal(
       result.stderr,
-      'エラー: .karura/manifest.jsonが壊れています: "files"の形が正しくありません。\n導入したときのモードで入れ直すには、次を実行してください: karura init --mode <mode-id>\n何も変更していません。\n',
+      'Error: .karura/manifest.json is broken: "files" is not in the expected format.\nTo reinstall in the mode you installed, run: karura init --mode <mode-id>\nNothing was changed.\n',
     );
   });
 });
@@ -227,22 +227,22 @@ describe('karura init のモード', () => {
     const dir = makeTempDir();
     const result = runKarura('init', dir, '--mode', 'poc');
     assertExitCode(result, 0);
-    assert.match(result.stdout, /導入先: .*\n {3}モード: PoC\(poc\)\n/);
+    assert.match(result.stdout, /Installed into .*\n {3}Mode: PoC \(poc\)\n/);
     assert.equal(readJson(dir, MANIFEST_FILE).mode, 'poc');
     assert.ok(!Object.keys(readJson(dir, MANIFEST_FILE).files).some((file) => file.startsWith('.karura/')), '.karura/ は台帳に載せない');
 
     // --mode を付けずに入れ直すと、今のモードのまま
     const rerun = runKarura('init', dir);
     assertExitCode(rerun, 0);
-    assert.match(rerun.stdout, /KARURAは導入済みです\n.*\n {3}モード: PoC\(poc\)\n/);
+    assert.match(rerun.stdout, /KARURA is already installed\n.*\n {3}Mode: PoC \(poc\)\n/);
   });
 
   test('端末でないときや --dry-run では、尋ねずに既定のモードを使う', () => {
     const dir = makeTempDir();
     const dryRun = runKaruraInTerminal({}, 'init', dir, '--dry-run');
     assertExitCode(dryRun, 0);
-    assert.match(dryRun.stdout, /^モード: 大規模開発\(large\)\n/m);
-    assert.doesNotMatch(dryRun.stdout, /どのモード/);
+    assert.match(dryRun.stdout, /^Mode: Large-scale development \(large\)\n/m);
+    assert.doesNotMatch(dryRun.stdout, /Which mode/);
     assert.deepEqual(fs.readdirSync(dir), []);
     assertExitCode(runKarura('init', dir), 0);
     assert.equal(readJson(dir, MANIFEST_FILE).mode, 'large');
@@ -252,9 +252,9 @@ describe('karura init のモード', () => {
     const dir = makeTempDir();
     const result = runKaruraInTerminal({ input: 'x\n3\n' }, 'init', dir);
     assertExitCode(result, 0);
-    assert.match(result.stdout, /どのモードを使いますか\?\n {2}1\) 大規模開発\(large\)\n {5}大規模なエンタープライズ開発向け。/);
-    assert.match(result.stdout, /\? 番号を選んでください \[1-3\] \(既定: 1\): /);
-    assert.match(result.stdout, /1、2、または3を入力してください。/);
+    assert.match(result.stdout, /Which mode do you want to use\?\n {2}1\) Large-scale development \(large\)\n {5}For large enterprise development\./);
+    assert.match(result.stdout, /\? Select an option \[1-3\] \(default: 1\): /);
+    assert.match(result.stdout, /Please enter 1, 2, or 3\./);
     assert.equal(readJson(dir, MANIFEST_FILE).mode, 'poc');
 
     const withEnter = makeTempDir();
@@ -272,10 +272,10 @@ describe('karura init のモード', () => {
     const dir = installLarge();
     const result = runKarura('init', dir, '--mode', 'poc');
     assertExitCode(result, 1);
-    assert.match(result.stderr, /ターミナルで実行してください。\n変わる内容を見るには、次を実行してください: karura init .* --mode poc --dry-run\n/);
+    assert.match(result.stderr, /in a terminal, so that you can confirm what will change\.\nTo see what will change, run: karura init .* --mode poc --dry-run\n/);
     const dryRun = runKarura('init', dir, '--mode', 'poc', '--dry-run');
     assertExitCode(dryRun, 0);
-    assert.match(dryRun.stdout, /^モードを変えます: 大規模開発\(large\) -> PoC\(poc\)/);
+    assert.match(dryRun.stdout, /^Mode change: Large-scale development \(large\) -> PoC \(poc\)/);
   });
 });
 
@@ -283,18 +283,18 @@ describe('使い方の誤り', () => {
   test('導入先を調べる前に、終了コード 2 で止める', () => {
     const dir = makeTempDir();
     for (const [args, message] of [
-      [['mode', 'pco'], 'エラー: モード「pco」はありません。次から選んでください: large, medium, poc'],
-      [['init', '--mode', 'pco'], 'エラー: モード「pco」はありません。次から選んでください: large, medium, poc'],
-      [['mode', 'poc', 'large'], 'エラー: modeに指定できるモードIDは1つだけです。'],
-      [['mode', '--mode', 'poc'], 'エラー: --modeは、initでだけ使えます。モードを変えるには、次を実行してください: karura mode <mode-id>'],
-      [['mode', '--force'], 'エラー: --forceは、modeでは使えません。'],
-      [['mode', '--dry-run'], 'エラー: --dry-runには、モードIDが要ります: karura mode <mode-id> --dry-run'],
-      [['mode', 'poc', '--json'], 'エラー: モードを変えるときの--jsonには、--dry-runが要ります。'],
-      [['init', '--json'], 'エラー: --jsonは、modeでだけ使えます。'],
+      [['mode', 'pco'], 'Error: Unknown mode: pco. Choose one of: large, medium, poc'],
+      [['init', '--mode', 'pco'], 'Error: Unknown mode: pco. Choose one of: large, medium, poc'],
+      [['mode', 'poc', 'large'], 'Error: mode takes at most one mode ID.'],
+      [['mode', '--mode', 'poc'], 'Error: --mode can only be used with init. To change the mode, run: karura mode <mode-id>'],
+      [['mode', '--force'], 'Error: --force cannot be used with mode.'],
+      [['mode', '--dry-run'], 'Error: --dry-run needs a mode ID: karura mode <mode-id> --dry-run'],
+      [['mode', 'poc', '--json'], 'Error: --json needs --dry-run when changing the mode.'],
+      [['init', '--json'], 'Error: --json can only be used with mode.'],
     ] as const) {
       const result = runKaruraWith({ cwd: dir }, ...args);
       assertExitCode(result, 2);
-      assert.equal(result.stderr, `${message}\n\n使い方は、karura --helpで確かめてください。\n`, args.join(' '));
+      assert.equal(result.stderr, `${message}\n\nRun 'karura --help' for usage.\n`, args.join(' '));
     }
     assertExitCode(runKaruraWith({ cwd: dir }, 'init', '--mode'), 2);
     assert.deepEqual(fs.readdirSync(dir), []);
@@ -303,13 +303,13 @@ describe('使い方の誤り', () => {
   test('導入済みで今と違うモードを指定した init に --force を付けると止める', () => {
     const result = runKarura('init', installLarge(), '--mode', 'poc', '--force');
     assertExitCode(result, 2);
-    assert.match(result.stderr, /^エラー: モードを変えるときは、--forceを使えません。--forceを付けずにもう一度実行し、変わる内容を確かめてください。\n/);
+    assert.match(result.stderr, /^Error: --force cannot be used to change the mode\. Run again without --force, and check what will change\.\n/);
   });
 
   test('ヘルプのモードの一覧は modes.json から作り、既定のモードに (default) を付ける', () => {
     const result = runKarura('--help');
     assertExitCode(result, 0);
-    assert.match(result.stdout, /モード:\n {2}large {11}大規模開発\(既定\)\n {2}medium {10}中小規模開発\n {2}poc {13}PoC\n/);
-    assert.match(result.stdout, /karura mode <mode-id> {3}カレントディレクトリのプロジェクトのモードを変える/);
+    assert.match(result.stdout, /Modes:\n {2}large {11}Large-scale development \(default\)\n {2}medium {10}Small\/medium-scale development\n {2}poc {13}PoC\n/);
+    assert.match(result.stdout, /karura mode <mode-id> {3}Change the mode of the project in the current directory/);
   });
 });

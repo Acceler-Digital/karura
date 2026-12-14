@@ -88,7 +88,7 @@ export class ComposeError extends KaruraError {
 
   constructor(mode: string, failures: readonly ComposeFailure[]) {
     super(
-      `モード「${mode}」で導入するファイルを作れませんでした。`,
+      `Could not build the files to install for the ${mode} mode.`,
       failures.flatMap(({ source, message }) => [`  ${source}`, `    ${message}`]),
     );
     this.failures = failures;
@@ -117,7 +117,7 @@ export function skillOf(relativePath: string): string | null {
 export const skillFile = (skill: string) => `${SKILLS_DIR}${skill}/SKILL.md`;
 
 /** モードを「表示名(モード ID)」の形で示す */
-export const formatMode = ({ id, label }: ModeDefinition) => `${label}(${id})`;
+export const formatMode = ({ id, label }: ModeDefinition) => `${label} (${id})`;
 
 // ---------------------------------------------------------------- モードの一覧
 
@@ -125,24 +125,24 @@ const modeListCache = new Map<string, ModeList>();
 
 // modes.json の誤りを並べる。誤りがなければ空
 function findModeListProblems(value: unknown): string[] {
-  if (!isPlainObject(value)) return ['ファイルは、JSONのオブジェクトにしてください'];
+  if (!isPlainObject(value)) return ['The file must be a JSON object'];
   const { base, default: defaultMode, modes } = value;
-  if (!Array.isArray(modes) || modes.length === 0) return ['"modes"は、空でない配列にしてください'];
+  if (!Array.isArray(modes) || modes.length === 0) return ['"modes" must be a non-empty array'];
   const problems: string[] = [];
   const ids: string[] = [];
   for (const [index, mode] of modes.entries()) {
     const entry = (mode ?? {}) as Record<string, unknown>;
     for (const key of ['id', 'label', 'description', 'notice']) {
-      if (typeof entry[key] !== 'string' || entry[key] === '') problems.push(`"modes[${index}].${key}"は、空でない文字列にしてください`);
+      if (typeof entry[key] !== 'string' || entry[key] === '') problems.push(`"modes[${index}].${key}" must be a non-empty string`);
     }
     if (typeof entry.id !== 'string') continue;
-    if (!MODE_ID.test(entry.id)) problems.push(`「${entry.id}」は、モードIDに使えません(英小文字・数字・ハイフンで書いてください)`);
-    if (ids.includes(entry.id)) problems.push(`モードID「${entry.id}」が、複数回使われています`);
+    if (!MODE_ID.test(entry.id)) problems.push(`"${entry.id}" cannot be used as a mode ID (use lowercase letters, digits, and hyphens)`);
+    if (ids.includes(entry.id)) problems.push(`The mode ID "${entry.id}" is used more than once`);
     ids.push(entry.id);
   }
-  if (typeof base !== 'string' || !ids.includes(base)) problems.push(`"base"は、モードID(${ids.join(', ')})のどれかにしてください`);
+  if (typeof base !== 'string' || !ids.includes(base)) problems.push(`"base" must be one of the mode IDs (${ids.join(', ')})`);
   if (typeof defaultMode !== 'string' || !ids.includes(defaultMode)) {
-    problems.push(`"default"は、モードID(${ids.join(', ')})のどれかにしてください`);
+    problems.push(`"default" must be one of the mode IDs (${ids.join(', ')})`);
   }
   return problems;
 }
@@ -155,10 +155,10 @@ export function loadModes(packageRoot = PACKAGE_ROOT): ModeList {
   try {
     value = JSON.parse(fs.readFileSync(path.join(packageRoot, MODES_FILE), 'utf8'));
   } catch (error) {
-    throw new KaruraError(`${MODES_FILE}を読めません: ${messageOf(error)}`);
+    throw new KaruraError(`Cannot read ${MODES_FILE}: ${messageOf(error)}`);
   }
   const problems = findModeListProblems(value);
-  if (problems.length > 0) throw new KaruraError(`${MODES_FILE}が壊れています。`, problems.map((problem) => `  ${problem}`));
+  if (problems.length > 0) throw new KaruraError(`${MODES_FILE} is broken.`, problems.map((problem) => `  ${problem}`));
   const modeList = value as ModeList;
   modeListCache.set(packageRoot, modeList);
   return modeList;
@@ -242,10 +242,10 @@ function parsePatch(text: string): { operations: PatchOperation[]; failures: Lin
       const match = OPERATION_LINE.exec(line);
       const name = match?.[1];
       if (!match || name === undefined) {
-        failures.push({ line: lineNumber, message: '操作の行は、<!-- karura:<操作> "<対象>" -->の形にしてください' });
+        failures.push({ line: lineNumber, message: 'An operation line must have the form <!-- karura:<operation> "<target>" -->' });
         current = 'skip';
       } else if (!isPatchOperationName(name)) {
-        failures.push({ line: lineNumber, message: `操作「${name}」はありません(${PATCH_OPERATIONS.join(', ')}のどれかを使ってください)` });
+        failures.push({ line: lineNumber, message: `Unknown operation "${name}" (use one of: ${PATCH_OPERATIONS.join(', ')})` });
         current = 'skip';
       } else {
         current = { name, target: match[2]!, body: [], line: lineNumber };
@@ -255,7 +255,7 @@ function parsePatch(text: string): { operations: PatchOperation[]; failures: Lin
     }
     if (current === null) {
       if (!isBlank(line)) {
-        failures.push({ line: lineNumber, message: '最初の操作の行より前に、文字があります' });
+        failures.push({ line: lineNumber, message: 'There is text before the first operation line' });
         current = 'skip';
       }
     } else if (current !== 'skip') {
@@ -263,7 +263,7 @@ function parsePatch(text: string): { operations: PatchOperation[]; failures: Lin
     }
   }
   // 操作が無いパッチは何も変えない。部品の書き忘れとみなす
-  if (operations.length === 0 && failures.length === 0) failures.push({ line: 1, message: 'パッチに、操作の行がありません' });
+  if (operations.length === 0 && failures.length === 0) failures.push({ line: 1, message: 'The patch has no operation lines' });
   return { operations, failures };
 }
 
@@ -315,8 +315,8 @@ function resolveHeading(lines: readonly string[], selector: string): Heading | s
     });
   }
   candidates = [...new Map(candidates.map((heading) => [heading.line, heading])).values()];
-  if (candidates.length === 0) return '見出しが見つかりません';
-  if (candidates.length > 1) return '当てはまる見出しが複数あります(親の見出しから指定してください。例: "## A > ### B")';
+  if (candidates.length === 0) return 'Heading not found';
+  if (candidates.length > 1) return 'More than one heading matches (specify it from a parent heading, e.g. "## A > ### B")';
   return candidates[0]!;
 }
 
@@ -341,12 +341,12 @@ const joinBeforeAfter = (after: readonly string[]) => (after.length > 0 ? ['', .
 
 function applyFrontmatter(lines: readonly string[], key: string, body: readonly string[]): string[] | string {
   const end = findFrontmatterEnd(lines);
-  if (end === null) return 'ファイルに、frontmatterがありません';
+  if (end === null) return 'The file has no frontmatter';
   const content = trimBlank(body);
   const keyLine = new RegExp(`^${escapeRegExp(key)}:(\\s|$)`);
   const isContinuation = (line: string) => /^[\s-]/.test(line) && !isBlank(line);
   if (content.length === 0 || !keyLine.test(content[0]!) || !content.slice(1).every(isContinuation)) {
-    return `本文は「${key}: <値>」の形にしてください`;
+    return `The body must have the form "${key}: <value>"`;
   }
   const start = lines.findIndex((line, index) => index > 0 && index < end && keyLine.test(line));
   if (start === -1) return [...lines.slice(0, end), ...content, ...lines.slice(end)];
@@ -368,7 +368,7 @@ function applyOperation(lines: readonly string[], operation: PatchOperation): st
     case 'replace':
       return [...joinAfterBefore(before), ...trimBlank(operation.body), ...joinBeforeAfter(after)];
     case 'remove': {
-      if (operation.body.some((line) => !isBlank(line))) return 'removeには、本文を書けません';
+      if (operation.body.some((line) => !isBlank(line))) return 'remove cannot have a body';
       const kept = trimBlankEnd(before);
       return kept.length > 0 && after.length > 0 ? [...kept, '', ...after] : [...kept, ...after];
     }
@@ -380,7 +380,7 @@ function applyOperation(lines: readonly string[], operation: PatchOperation): st
       const body = trimBlank(operation.body);
       const newHeading = body[0] !== undefined ? /^#{1,6}[ \t]+\S.*$/.exec(body[0].trimEnd())?.[0] : undefined;
       if (newHeading && findHeadings(lines).some((existing) => existing.text === newHeading)) {
-        return `見出し「${newHeading}」は、すでにあります`;
+        return `The heading "${newHeading}" already exists`;
       }
       return operation.name === 'insert-before'
         ? [...joinAfterBefore(before), ...body, '', ...section, ...after]
@@ -396,7 +396,7 @@ function applyPatch(targetText: string, patchText: string, targetPath: string): 
   for (const operation of operations) {
     const result = applyOperation(lines, operation);
     if (typeof result === 'string') {
-      failures.push({ line: operation.line, message: `${operation.name} "${operation.target}": ${result}(${targetPath})` });
+      failures.push({ line: operation.line, message: `${operation.name} "${operation.target}": ${result} (${targetPath})` });
     } else {
       lines = result;
     }
@@ -467,8 +467,6 @@ function readFlow(content: Buffer): FlowReading {
   }
 }
 
-const ARTIFACTS_JA_CHANGED = 'は変えられません。別の成果物名を使うときは、スキルを新しく足してください';
-
 /**
  * モードを合成する。失敗したときは、見つけた失敗をすべて持つ ComposeError を投げる。
  * base を渡すと、ベースのファイルを読み直さずに使う(同じパッケージの、別のモードの合成結果の base)
@@ -491,8 +489,8 @@ export function composeMode(mode: string, packageRoot = PACKAGE_ROOT, base?: Bas
   const baseMode = modeList.base;
   const partsDir = `${MODULE_DIR}/${mode}`;
   const partsDirExists = (id: string) => fs.statSync(path.join(packageRoot, MODULE_DIR, id), { throwIfNoEntry: false })?.isDirectory();
-  if (!modeList.modes.some(({ id }) => id === mode)) fail(MODES_FILE, `モード「${mode}」が、一覧にありません`);
-  if (partsDirExists(baseMode)) fail(`${MODULE_DIR}/${baseMode}/`, `ベースのモード「${baseMode}」は、部品を持てません`);
+  if (!modeList.modes.some(({ id }) => id === mode)) fail(MODES_FILE, `The ${mode} mode is not in the list`);
+  if (partsDirExists(baseMode)) fail(`${MODULE_DIR}/${baseMode}/`, `The base mode (${baseMode}) cannot have parts`);
   stopIfFailed();
 
   // 2. ベースのファイルを読む
@@ -505,13 +503,13 @@ export function composeMode(mode: string, packageRoot = PACKAGE_ROOT, base?: Bas
   if (mode !== baseMode && partsDirExists(mode)) {
     const { files: partFiles, dirs } = listFilesUnder(path.join(packageRoot, partsDir));
     for (const dir of dirs.filter((dir) => path.posix.basename(dir) === '.claude')) {
-      fail(`${partsDir}/${dir}/`, '部品には、.claudeという名前のフォルダを置けません。かわりにclaude/を使ってください');
+      fail(`${partsDir}/${dir}/`, 'Parts cannot contain a folder named .claude. Use claude/ instead');
     }
     for (const file of partFiles) {
       const source = `${partsDir}/${file}`;
       if (file.split('/').includes('.claude')) continue;
       if (path.posix.basename(file) === 'CLAUDE.md') {
-        fail(source, '部品には、CLAUDE.mdという名前のファイルを置けません。CLAUDE.mdを変えるときは、CLAUDE.md.patchを使ってください');
+        fail(source, 'Parts cannot contain a file named CLAUDE.md. To change CLAUDE.md, use CLAUDE.md.patch');
         continue;
       }
       const target = file.startsWith(PART_CLAUDE_DIR) ? `.claude/${file.slice(PART_CLAUDE_DIR.length)}` : file;
@@ -527,8 +525,8 @@ export function composeMode(mode: string, packageRoot = PACKAGE_ROOT, base?: Bas
   let flow: FlowReading | undefined;
   if (flowPart) flow = readFlow(fs.readFileSync(path.join(packageRoot, flowPart.source)));
   else if (baseFlowFile) flow = baseFiles.flow ??= readFlow(baseFlowFile.content);
-  if (flow === undefined) fail(ARTIFACT_FLOW_FILE, '成果物フローが見つかりません');
-  else if ('error' in flow) fail(flowSource, `成果物フローを読めません: ${flow.error.message}`);
+  if (flow === undefined) fail(ARTIFACT_FLOW_FILE, 'The artifact flow was not found');
+  else if ('error' in flow) fail(flowSource, `Cannot read the artifact flow: ${flow.error.message}`);
   // 成果物フローを読めなければ、使うスキルを決められないので、ここで止める
   if (flow === undefined || 'error' in flow) throw new ComposeError(mode, failures);
   const { boxes } = flow;
@@ -551,14 +549,14 @@ export function composeMode(mode: string, packageRoot = PACKAGE_ROOT, base?: Bas
     const { source, artifactsJa } = skillSources.get(skill)!;
     for (const name of artifactsJa) {
       const other = skillOfArtifact.get(name);
-      if (other !== undefined) fail(source, `artifacts-jaの成果物「${name}」は、スキル${other}にもあります`);
+      if (other !== undefined) fail(source, `The artifact "${name}" in artifacts-ja is also in the skill ${other}`);
       else skillOfArtifact.set(name, skill);
     }
     if (artifactsJa.length === 0 || artifactsJa.some((name) => boxNames.has(name))) continue;
     unusedSkills.add(skill);
     // ベースのスキルはベースの成果物フローに、モードで足したスキルはそのモードの成果物フローに載っていなければならない
     if (mode === baseMode || addedSkills.has(skill)) {
-      fail(source, `artifacts-jaの成果物(${artifactsJa.join(', ')})が、どれも成果物フロー${flowSource}にありません`);
+      fail(source, `None of the artifacts in artifacts-ja (${artifactsJa.join(', ')}) are in the artifact flow ${flowSource}`);
     }
   }
   for (const file of files.keys()) {
@@ -571,7 +569,7 @@ export function composeMode(mode: string, packageRoot = PACKAGE_ROOT, base?: Bas
   const isInUnusedSkill = (target: string, source: string): boolean => {
     const skill = skillOf(target);
     if (skill === null || !unusedSkills.has(skill)) return false;
-    if (!addedSkills.has(skill)) fail(source, `${target}は、モード「${mode}」で使わないスキル${skill}のファイルです`);
+    if (!addedSkills.has(skill)) fail(source, `${target} is a file of the skill ${skill}, which the ${mode} mode does not use`);
     return true;
   };
   // 置き換え・パッチの結果を入れる。スキルの artifacts-ja を変えていれば失敗にする
@@ -581,14 +579,14 @@ export function composeMode(mode: string, packageRoot = PACKAGE_ROOT, base?: Bas
       baseFile !== undefined &&
       file.path === skillFile(skillOf(file.path) ?? '') &&
       !isEqualList(readArtifactsJa(file.content), readArtifactsJa(baseFile.content));
-    if (changesArtifactsJa) fail(source, `${file.path}のartifacts-ja${ARTIFACTS_JA_CHANGED}`);
+    if (changesArtifactsJa) fail(source, `The artifacts-ja of ${file.path} cannot be changed. To use a different artifact name, add a new skill`);
     else files.set(file.path, file);
   };
 
   // 5. 置き換え・追加のファイルを入れる
   for (const [target, part] of [...replacements].sort(([a], [b]) => compareCodePoints(a, b))) {
     if (patches.has(target)) {
-      fail(part.source, `${target}に、置き換えとパッチの両方があります`);
+      fail(part.source, `${target} has both a replacement and a patch`);
       continue;
     }
     if (isInUnusedSkill(target, part.source)) continue;
@@ -600,12 +598,12 @@ export function composeMode(mode: string, packageRoot = PACKAGE_ROOT, base?: Bas
     if (isInUnusedSkill(target, part.source)) continue;
     // パッチは Markdown の見出しで当てる。成果物フロー(.drawio.svg)等は、合成の途中で読む中身と食い違わないよう、置き換えで変える
     if (!target.endsWith('.md')) {
-      fail(part.source, `${target}は、Markdownのファイルではありません。変えるときは、置き換えを使ってください`);
+      fail(part.source, `${target} is not a Markdown file. To change it, use a replacement`);
       continue;
     }
     const baseFile = baseFiles.files.get(target);
     if (!baseFile) {
-      fail(part.source, `${target}は、ベースのファイルにありません`);
+      fail(part.source, `${target} is not in the base files`);
       continue;
     }
     const patchText = fs.readFileSync(path.join(packageRoot, part.source), 'utf8');
