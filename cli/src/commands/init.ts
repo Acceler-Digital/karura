@@ -148,6 +148,14 @@ function readModeIfReadable(targetDir: string, modeList: ModeList): string | nul
   }
 }
 
+/**
+ * karura init: dir に KARURA を導入し、終了コードを返す。
+ * 使うモードは、導入済みなら導入記録のモード、未導入なら --mode のモードにする。--mode が無ければ端末で選ばせ、
+ * 尋ねられないとき(端末でない・--dry-run)は既定のモードにする。
+ * 導入済みのプロジェクトで別のモードを指定されたら、switchMode() でモードを変える。
+ * 内容の違う既存のファイルは、--force なら上書きし、そうでなければ端末で扱いを尋ねる。尋ねられなければ、何も書かずに失敗を返す。
+ * 使い方の誤りは UsageError を、導入記録が壊れているときや合成に失敗したときは KaruraError を投げる
+ */
 export async function runInit(
   dir: string,
   { force, dryRun, mode: requestedMode }: { force: boolean; dryRun: boolean; mode: string | undefined },

@@ -11,7 +11,7 @@ export const OPERATION_LABEL_WIDTH = 13;
 
 export const decorate = createDecorator(process.stdout);
 
-// 案内するコマンドの引数。空白を含むなら " で囲む
+/** 案内するコマンドの引数。空白を含むなら " で囲む */
 export const quoteArgument = (argument: string) => (/\s/.test(argument) ? `"${argument}"` : argument);
 export const printJson = (value: unknown) => console.log(JSON.stringify(value, null, 2));
 

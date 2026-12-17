@@ -17,7 +17,7 @@ export class KaruraError extends Error {
 
 export const messageOf = (error: unknown) => (error instanceof Error ? error.message : String(error));
 
-// OS のエラーを「EBUSY: resource busy or locked」の形で示す
+/** OS のエラーを「EBUSY: resource busy or locked」の形で示す。OS のエラーでなければ、メッセージをそのまま返す */
 export function describeError(error: unknown): string {
   const code = (error as NodeJS.ErrnoException | null)?.code;
   const message = messageOf(error);
