@@ -1,12 +1,15 @@
 // ベース以外のモードの合成結果のスナップショット(仕様書 §5.9・§10.8)。
 // ベースのファイルを変えたとき、ほかのモードの合成結果がどう変わるかを、PR の差分に出すために置く。
-// mode-snapshots.test.ts が今の合成結果と比べる。直接動かすと(npm run update-snapshots)、今の合成結果で書き直す。
+// modules/mode-snapshots.test.ts が今の合成結果と比べる。直接動かすと(npm run update-snapshots)、今の合成結果で書き直す。
 // テストのファイルではないため、npm test の対象(*.test.ts)には含めない
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { PACKAGE_ROOT, composeMode, listFilesUnder, loadModes, toPosixPath, type Composition } from '../src/lib/compose.ts';
-import { sha256 } from '../src/lib/init.ts';
+import { composeMode, type Composition } from '../src/composition/compose.ts';
+import { loadModes } from '../src/composition/mode-list.ts';
+import { PACKAGE_ROOT } from '../src/composition/package-info.ts';
+import { listFilesUnder, toPosixPath } from '../src/file-paths.ts';
+import { sha256 } from '../src/target-project/manifest.ts';
 
 export const SNAPSHOTS_DIR = path.join(PACKAGE_ROOT, 'cli', 'test', 'snapshots');
 export const UPDATE_COMMAND = 'npm run update-snapshots';

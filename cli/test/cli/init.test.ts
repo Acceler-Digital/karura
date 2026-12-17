@@ -1,12 +1,15 @@
-// karura init がどのファイルをどう書くか(cli/src/lib/init.ts)のテスト。
+// karura init がどのファイルをどう書くか(cli/src/init/)のテスト。
 // 出力は端末でないため、利用者に尋ねる動きやロゴの表示は cli.test.ts で確かめる
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
-import { PACKAGE_ROOT, VERSION, composeFiles, loadModes } from '../src/lib/compose.ts';
-import { SETTINGS_FILE, addMissing, sha256, toKaruraCopyPath } from '../src/lib/init.ts';
-import { MANIFEST_FILE } from '../src/lib/project-state.ts';
+import { composeFiles } from '../../src/composition/compose.ts';
+import { loadModes } from '../../src/composition/mode-list.ts';
+import { PACKAGE_ROOT, VERSION } from '../../src/composition/package-info.ts';
+import { toKaruraCopyPath } from '../../src/target-project/karura-copy.ts';
+import { MANIFEST_FILE, sha256 } from '../../src/target-project/manifest.ts';
+import { SETTINGS_FILE, addMissing } from '../../src/target-project/settings-merge.ts';
 import {
   OWN_CLAUDE_MD,
   assertExitCode,
@@ -22,7 +25,7 @@ import {
   runKaruraWith,
   skipOnWindows,
   skipOnWindowsOrRoot,
-} from './helpers.ts';
+} from '../helpers.ts';
 
 // 既定のモードで導入先に書くファイルのパス
 const FILES_TO_COPY = composeFiles(loadModes().default).map((file) => file.path);

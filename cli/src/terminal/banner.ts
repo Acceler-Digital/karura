@@ -9,18 +9,18 @@ import {
   type Environment,
   type Rgb,
   type TerminalStream,
-} from './terminal.ts';
+} from './output-style.ts';
 
 // ロゴは cli/assets/ の logo*.txt に置く。端末で表示できるもののうち、幅に収まる最大のものを選ぶ。
 // - サイズ違いを足すときは、ファイルを置くだけでよい(例: 広い端末向けの logo-wide.txt)
 // - ファイル中の {version} は、表示するときに KARURA のバージョンに置き換える
 //
 // ロゴは、ブロック文字(█ ▀ ▄)などの記号で描いた版と、ASCII だけで描いた版(logo*-ascii.txt)を、サイズごとに対で置く。
-// 記号は、端末によっては崩れたり表示できなかったりする(どの端末かは terminal.ts の canDrawSymbols を参照)。
+// 記号は、端末によっては崩れたり表示できなかったりする(どの端末かは output-style.ts の canDrawSymbols を参照)。
 // KARURA は企業の Windows 端末での利用も想定しており、そこでは記号が崩れる従来のコンソールがまだ多く使われている。
 // そうした端末でもロゴを崩さず出せるよう、どの端末でも表示できる ASCII だけの版を用意している。
 //
-// cli/assets/ は、このファイル(cli/src/lib/banner.ts。ビルド後は cli/dist/lib/banner.js)の 2 つ上にある
+// cli/assets/ は、このファイル(cli/src/terminal/banner.ts。ビルド後は cli/dist/terminal/banner.js)の 2 つ上にある
 const ASSETS_DIR = new URL('../../assets/', import.meta.url);
 const LOGO_FILE_PATTERN = /^logo.*\.txt$/;
 // 端末の幅が分からないときは、昔からの標準の 80 桁とみなす

@@ -1,10 +1,12 @@
 // 導入先の .karura/ の決まり(置くファイルとフォルダ・書く中身)と、導入記録の読み取り。
-// 書き込みは init.ts・mode.ts が行う
+// 書き込みは init/・mode-change/ が行う
+import { createHash } from 'node:crypto';
 import fs from 'node:fs';
 import path from 'node:path';
-import { VERSION, type ModeList } from './compose.ts';
-import { KaruraError } from './errors.ts';
-import { isPlainObject, parseJsonText } from './json-text.ts';
+import type { ModeList } from '../composition/mode-list.ts';
+import { VERSION } from '../composition/package-info.ts';
+import { KaruraError } from '../errors.ts';
+import { isPlainObject, parseJsonText, toJsonBuffer } from '../json-text.ts';
 
 export const KARURA_DIR = '.karura/';
 /** 導入記録(台帳)。今のモードと、そのモードで Karura が書いたファイルのハッシュを、1 つのファイルにまとめて持つ(仕様書 §4.3) */
@@ -24,7 +26,9 @@ export interface Manifest {
   files: Record<string, string>;
 }
 
-export const toJsonBuffer = (value: unknown) => Buffer.from(`${JSON.stringify(value, null, 2)}\n`);
+/** ファイルの中身のハッシュ。導入記録には、Karura が書いたファイルごとに、この値を載せる */
+export const sha256 = (content: Buffer) => createHash('sha256').update(content).digest('hex');
+
 /** 導入記録の中身。files は書く順に並べておく */
 export const manifestContent = (mode: string, files: Record<string, string>) => toJsonBuffer({ karuraVersion: VERSION, mode, files });
 

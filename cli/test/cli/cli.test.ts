@@ -1,10 +1,10 @@
-// karura コマンドの表示と、利用者とのやりとり(cli/src/bin/karura.ts)のテスト
+// karura コマンドの表示と、利用者とのやりとり(cli/src/bin/karura.ts・cli/src/commands/)のテスト
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
-import { VERSION } from '../src/lib/compose.ts';
-import { MANIFEST_FILE } from '../src/lib/project-state.ts';
+import { VERSION } from '../../src/composition/package-info.ts';
+import { MANIFEST_FILE } from '../../src/target-project/manifest.ts';
 import {
   CANCELED,
   OWN_CLAUDE_MD,
@@ -22,7 +22,7 @@ import {
   runKaruraWith,
   spawnKaruraInTerminal,
   writeFile,
-} from './helpers.ts';
+} from '../helpers.ts';
 
 const NEXT_STEP_TO_MERGE = /^ {7}CLAUDE\.karura\.md {2}-> {2}CLAUDE\.md$/m;
 // 初めて導入するときは、端末ならモードを尋ねる。モードの選択肢を確かめるテスト以外では、モードを指定して尋ねさせない

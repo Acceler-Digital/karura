@@ -50,7 +50,7 @@
   "scripts": {
     "build": "node -e \"fs.rmSync('cli/dist', { recursive: true, force: true })\" && tsc -p cli/tsconfig.build.json",
     "typecheck": "tsc -p cli",
-    "test": "npm run build && node --test \"cli/test/*.test.ts\"",
+    "test": "npm run build && node --test \"cli/test/**/*.test.ts\"",
     "update-snapshots": "node cli/test/mode-snapshots.ts",
     "prepare": "npm run build"
   },

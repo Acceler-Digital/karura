@@ -3,9 +3,9 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { describe, test } from 'node:test';
-import { PACKAGE_ROOT } from '../src/lib/compose.ts';
-import { MANIFEST_FILE } from '../src/lib/project-state.ts';
-import { assertExitCode, makeTempDir, readFile, readJson, runKarura, writeFile } from './helpers.ts';
+import { PACKAGE_ROOT } from '../../src/composition/package-info.ts';
+import { MANIFEST_FILE } from '../../src/target-project/manifest.ts';
+import { assertExitCode, makeTempDir, readFile, readJson, runKarura, writeFile } from '../helpers.ts';
 
 const hasGit = spawnSync('git', ['--version']).status === 0;
 

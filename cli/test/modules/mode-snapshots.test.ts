@@ -3,10 +3,10 @@ import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
-import { ComposeError, composeFiles } from '../src/lib/compose.ts';
-import { sha256 } from '../src/lib/init.ts';
-import { makeFixturePackage } from './fixture-package.ts';
-import { makeTempDir } from './helpers.ts';
+import { ComposeError, composeFiles } from '../../src/composition/compose.ts';
+import { sha256 } from '../../src/target-project/manifest.ts';
+import { makeFixturePackage } from '../fixture-package.ts';
+import { makeTempDir } from '../helpers.ts';
 import {
   DIFFERING_FILES_DIR,
   HASHES_FILE,
@@ -17,7 +17,7 @@ import {
   readSnapshotDir,
   toSnapshotPath,
   writeModeSnapshots,
-} from './mode-snapshots.ts';
+} from '../mode-snapshots.ts';
 
 // スナップショットとの違いを「missing / unexpected / changed <パス>」の形で並べる
 function findDifferences(expected: Map<string, Buffer>, actual: Map<string, Buffer>): string[] {

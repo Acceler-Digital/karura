@@ -1,27 +1,21 @@
-// モードの変更の計画と適用(cli/src/lib/mode.ts)のテスト。モードの違いは、小さなパッケージ(fixture-package.ts)で確かめる
+// モードの変更の計画と適用(cli/src/mode-change/)のテスト。モードの違いは、小さなパッケージ(fixture-package.ts)で確かめる
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
-import { composeFiles, loadModes } from '../src/lib/compose.ts';
-import { createUnifiedDiff } from '../src/lib/diff.ts';
-import { KaruraError } from '../src/lib/errors.ts';
-import { applyPlan, planInit, sha256 } from '../src/lib/init.ts';
-import {
-  applyModeChange,
-  chooseStamp,
-  diffOf,
-  planModeChange,
-  readOutputPaths,
-  toBackupPath,
-  toPlanJson,
-  writeReport,
-  type FileOperations,
-  type ModeChangeAnswers,
-} from '../src/lib/mode.ts';
-import { MANIFEST_FILE, readManifest } from '../src/lib/project-state.ts';
-import { exists, makeProject, makeTempDir, readJson, readText, writeFile } from './helpers.ts';
-import { MODES, composedText, makeFixturePackage, makeSkillMd } from './fixture-package.ts';
+import { composeFiles } from '../../src/composition/compose.ts';
+import { loadModes } from '../../src/composition/mode-list.ts';
+import { KaruraError } from '../../src/errors.ts';
+import { applyPlan } from '../../src/init/apply.ts';
+import { planInit } from '../../src/init/plan.ts';
+import { applyModeChange, toBackupPath, type FileOperations, type ModeChangeAnswers } from '../../src/mode-change/apply.ts';
+import { readOutputPaths } from '../../src/mode-change/artifacts.ts';
+import { planModeChange } from '../../src/mode-change/plan.ts';
+import { chooseStamp, diffOf, toPlanJson, writeReport } from '../../src/mode-change/report.ts';
+import { createUnifiedDiff } from '../../src/mode-change/unified-diff.ts';
+import { MANIFEST_FILE, readManifest, sha256 } from '../../src/target-project/manifest.ts';
+import { exists, makeProject, makeTempDir, readJson, readText, writeFile } from '../helpers.ts';
+import { MODES, composedText, makeFixturePackage, makeSkillMd } from '../fixture-package.ts';
 
 const SKILL_A = '.claude/skills/skill-a/SKILL.md';
 const SKILL_B = '.claude/skills/skill-b/SKILL.md';

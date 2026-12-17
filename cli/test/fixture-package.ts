@@ -3,7 +3,8 @@
 // テストのファイルではないため、npm test の対象(*.test.ts)には含めない
 import assert from 'node:assert/strict';
 import zlib from 'node:zlib';
-import { VERSION, composeFiles } from '../src/lib/compose.ts';
+import { composeFiles } from '../src/composition/compose.ts';
+import { VERSION } from '../src/composition/package-info.ts';
 import { makeTempDir, writeFile } from './helpers.ts';
 
 /** packageRoot のパッケージで mode を合成したときの、filePath の中身 */

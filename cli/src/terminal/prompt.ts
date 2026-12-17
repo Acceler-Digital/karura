@@ -3,6 +3,9 @@
 // 尋ねるたびに作り直すと、まとめて入力された行(貼り付け・テストの入力)を取りこぼすため
 import readline from 'node:readline';
 
+/** 利用者に尋ねられるか。入力と出力の両方が端末のときだけ尋ねる */
+export const canAsk = () => Boolean(process.stdin.isTTY && process.stdout.isTTY);
+
 interface Session {
   prompt: readline.Interface;
   lines: AsyncIterator<string>;

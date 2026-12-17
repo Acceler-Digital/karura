@@ -1,10 +1,12 @@
-// 合成(cli/src/lib/compose.ts)のテスト。モードの違いは、小さなパッケージ(fixture-package.ts)で確かめる
+// 合成(cli/src/composition/)のテスト。モードの違いは、小さなパッケージ(fixture-package.ts)で確かめる
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
-import { ComposeError, PACKAGE_ROOT, composeFiles, composeMode, listBaseFiles, loadModes } from '../src/lib/compose.ts';
-import { composedText, makeFixturePackage, makeFlowSvg, makeSkillMd } from './fixture-package.ts';
+import { ComposeError, composeFiles, composeMode, listBaseFiles } from '../../src/composition/compose.ts';
+import { loadModes } from '../../src/composition/mode-list.ts';
+import { PACKAGE_ROOT } from '../../src/composition/package-info.ts';
+import { composedText, makeFixturePackage, makeFlowSvg, makeSkillMd } from '../fixture-package.ts';
 
 const pathsOf = (root: string, mode: string) => composeFiles(mode, root).map((file) => file.path);
 const textOf = composedText;

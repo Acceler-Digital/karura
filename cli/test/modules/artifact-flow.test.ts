@@ -1,13 +1,13 @@
-// 成果物フローの読み取り(cli/src/lib/artifact-flow.ts)のテスト
+// 成果物フローの読み取り(cli/src/composition/artifact-flow.ts)のテスト
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
-import { ArtifactFlowError, readArtifactFlowBoxes } from '../src/lib/artifact-flow.ts';
-import { PACKAGE_ROOT } from '../src/lib/compose.ts';
-import { makeFlowSvg } from './fixture-package.ts';
-import { makeTempDir } from './helpers.ts';
+import { ArtifactFlowError, readArtifactFlowBoxes } from '../../src/composition/artifact-flow.ts';
+import { PACKAGE_ROOT } from '../../src/composition/package-info.ts';
+import { makeFlowSvg } from '../fixture-package.ts';
+import { makeTempDir } from '../helpers.ts';
 
 const namesOf = (svg: string) => readArtifactFlowBoxes(svg).map(({ name }) => name);
 

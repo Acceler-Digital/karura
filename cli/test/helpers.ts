@@ -5,7 +5,7 @@ import fs from 'node:fs';
 import os from 'node:os';
 import path from 'node:path';
 import { after } from 'node:test';
-import { PACKAGE_ROOT } from '../src/lib/compose.ts';
+import { PACKAGE_ROOT } from '../src/composition/package-info.ts';
 
 // karura コマンドは、公開するもの(ビルドした cli/dist)を動かして確かめる。npm test は、先にビルドする
 const KARURA_BIN = path.join(PACKAGE_ROOT, 'cli', 'dist', 'bin', 'karura.js');

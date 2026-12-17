@@ -1,14 +1,16 @@
-// karura mode と、karura init のモードの扱い(cli/src/bin/karura.ts)のテスト。
+// karura mode と、karura init のモードの扱い(cli/src/commands/)のテスト。
 // 同梱しているモードは、まだ中身がベースと同じため、ここではコマンドの表示とやりとりを確かめる。
-// モードの違いによるファイルと成果物の扱いは、mode.test.ts で確かめる
+// モードの違いによるファイルと成果物の扱いは、modules/mode-change.test.ts で確かめる
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
-import { composeFiles, loadModes } from '../src/lib/compose.ts';
-import { applyPlan, planInit } from '../src/lib/init.ts';
-import { MANIFEST_FILE } from '../src/lib/project-state.ts';
-import { CANCELED, assertExitCode, exists, makeTempDir, readJson, readText, runKarura, runKaruraInTerminal, runKaruraWith, writeFile } from './helpers.ts';
+import { composeFiles } from '../../src/composition/compose.ts';
+import { loadModes } from '../../src/composition/mode-list.ts';
+import { applyPlan } from '../../src/init/apply.ts';
+import { planInit } from '../../src/init/plan.ts';
+import { MANIFEST_FILE } from '../../src/target-project/manifest.ts';
+import { CANCELED, assertExitCode, exists, makeTempDir, readJson, readText, runKarura, runKaruraInTerminal, runKaruraWith, writeFile } from '../helpers.ts';
 const MODES = loadModes().modes;
 const LARGE_FILES = composeFiles('large');
 
