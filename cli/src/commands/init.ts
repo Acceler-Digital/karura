@@ -10,7 +10,7 @@ import { isHomeDirectory, planInit, type Action, type ConflictStep, type Step } 
 import { toKaruraCopyPath } from '../target-project/karura-copy.ts';
 import { isInstalled, isStateFile, readCurrentMode } from '../target-project/manifest.ts';
 import { showBanner } from '../terminal/banner.ts';
-import { padEndToWidth } from '../terminal/output-style.ts';
+import { padEndToWidth } from '../terminal/decoration.ts';
 import { canAsk, chooseByNumber, closePrompts, type Choice } from '../terminal/prompt.ts';
 import { CANCELED, EXIT_CODE, UsageError } from './exit-status.ts';
 import {

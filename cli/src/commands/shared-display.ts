@@ -1,5 +1,5 @@
 // karura init と karura mode に共通の表示。モードの一覧の行・操作の名前の幅・「Next steps」・衝突の選択肢など
-import { createDecorator } from '../terminal/output-style.ts';
+import { createDecorator } from '../terminal/decoration.ts';
 import type { Choice } from '../terminal/prompt.ts';
 
 // モードの一覧の、モード ID の表示の幅(半角の文字数)

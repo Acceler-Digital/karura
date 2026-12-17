@@ -16,7 +16,7 @@ import {
 } from '../mode-change/plan.ts';
 import { chooseStamp, toPlanJson, writeReport } from '../mode-change/report.ts';
 import { toKaruraCopyPath } from '../target-project/karura-copy.ts';
-import { padEndToWidth } from '../terminal/output-style.ts';
+import { padEndToWidth } from '../terminal/decoration.ts';
 import { askToType, askYesNo, canAsk, chooseByNumber, closePrompts, type Choice } from '../terminal/prompt.ts';
 import { CANCELED, EXIT_CODE } from './exit-status.ts';
 import {

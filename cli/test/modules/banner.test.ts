@@ -12,7 +12,7 @@ import {
   showBanner,
   type BannerStream,
 } from '../../src/terminal/banner.ts';
-import type { ColorMode } from '../../src/terminal/output-style.ts';
+import type { ColorMode } from '../../src/terminal/decoration.ts';
 
 // write に渡された文字列を記録する、端末の代わり
 const fakeTerminal = (properties: Omit<BannerStream, 'write'>) => {
