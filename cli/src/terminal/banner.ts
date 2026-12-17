@@ -28,7 +28,7 @@ const DEFAULT_COLUMNS = 80;
 
 // ロゴの各ファイルに書いているキャッチコピー。ロゴの中から見つけて、グラデーションを掛けずに薄く表示する
 const TAGLINE = 'Enterprise AI-Driven Development Framework';
-// ロゴに掛けるグラデーションの色は、terminal.ts の LOGO_GRADIENT で定める。
+// ロゴに掛けるグラデーションの色は、decoration.ts の LOGO_GRADIENT で定める。
 // グラデーションの進み具合のうち、横方向が占める割合(残りは縦方向)
 const HORIZONTAL_WEIGHT = 0.8;
 const ANSI_DIM = '\x1b[2m';
@@ -84,6 +84,7 @@ function trimBlankLines(lines: string[]): string[] {
   return start === -1 ? [] : lines.slice(start, end + 1);
 }
 
+/** cli/assets/ の logo*.txt をすべて読む。{version} を version に置き換え、前後の空行を取り除く */
 export function readLogos(version: string): Logo[] {
   const fileNames = fs.readdirSync(ASSETS_DIR).filter((fileName) => LOGO_FILE_PATTERN.test(fileName));
   return fileNames.map((fileName) => {

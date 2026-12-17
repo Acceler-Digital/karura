@@ -53,7 +53,7 @@ export function findWritePermissionReason(targetDir: string, absolutePath: strin
   }
 }
 
-// 読める人にだけ実行権限を足す。0755 に固定すると、利用者が狭めていた既存のファイルの権限を広げてしまうため
+/** ファイルを読める人にだけ、実行権限を足す。0755 に固定すると、利用者が狭めていた既存のファイルの権限を広げてしまうため */
 export function addExecutePermission(filePath: string): void {
   const permissions = fs.statSync(filePath).mode & 0o777;
   fs.chmodSync(filePath, permissions | ((permissions & 0o444) >> 2));

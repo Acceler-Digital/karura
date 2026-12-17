@@ -5,7 +5,7 @@ import { isPlainObject, parseJsonText, toJsonBuffer } from '../json-text.ts';
 // 既存があれば上書きせず、足りない設定だけを足す
 export const SETTINGS_FILE = '.claude/settings.json';
 
-// existing の値を残したまま、additions にしかないキーと配列の要素だけを足す
+/** existing の値を残したまま、additions にしかないキーと配列の要素だけを足す。値が食い違うときは existing を優先する */
 export function addMissing(existing: unknown, additions: unknown): unknown {
   if (Array.isArray(existing) && Array.isArray(additions)) {
     const merged: unknown[] = [...existing];

@@ -84,6 +84,10 @@ function listProjectArtifactFiles(targetDir: string): string[] {
   return listFilesUnder(artifactsDir).files.map((file) => `${ARTIFACTS_DIR}/${file}`);
 }
 
+/**
+ * 導入先の docs/ 配下のファイルを成果物に割り当て、モードを変えると使わなくなる・作り方が変わる・まだ無い成果物に分ける。
+ * 成果物と出力パスは、新旧それぞれのモードの成果物フローと SKILL.md から読む。karuraPaths(KARURA が置くファイル)は成果物として数えない
+ */
 export function planArtifacts(
   targetDir: string,
   oldComposition: Composition,

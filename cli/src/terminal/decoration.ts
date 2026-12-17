@@ -47,7 +47,7 @@ export function detectColorMode(stream: TerminalStream): ColorMode {
   return 'none';
 }
 
-// 文字色を変えるエスケープシーケンス。256 色の端末では、6 段階 × RGB の色(16〜231 番)のうち近いものに丸める
+/** 文字色を変えるエスケープシーケンス。256 色の端末では、6 段階 × RGB の色(16〜231 番)のうち近いものに丸める */
 export function foregroundColor([red, green, blue]: Rgb, colorMode: ColorMode): string {
   if (colorMode === 'truecolor') return `\x1b[38;2;${red};${green};${blue}m`;
   const toLevel = (value: number) => (value < 48 ? 0 : value < 115 ? 1 : Math.floor((value - 35) / 40));

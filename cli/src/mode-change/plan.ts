@@ -120,6 +120,10 @@ interface CurrentFile {
   hash: string | null;
 }
 
+/**
+ * 導入先の relativePath にあるものを読む。シンボリックリンクはたどらない。
+ * 無ければ exists が false に、ファイルでないもの(フォルダ・シンボリックリンク 等)なら content が null になる
+ */
 export function readCurrentFile(targetDir: string, relativePath: string): CurrentFile {
   const absolutePath = path.join(targetDir, relativePath);
   const stat = fs.lstatSync(absolutePath, { throwIfNoEntry: false });

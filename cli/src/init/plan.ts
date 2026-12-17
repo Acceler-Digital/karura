@@ -49,7 +49,7 @@ export interface PlanOptions {
   keepExisting?: boolean;
 }
 
-// 実際に書き込む操作か
+/** 実際に書き込む操作(create・overwrite・merge)か。skip と conflict は書き込まない */
 export const writesFile = (step: Step): step is WritableStep & { action: WriteAction } => WRITE_ACTIONS.has(step.action);
 // --force を付けても解消できない衝突にする
 const cannotWrite = (target: StepTarget, reason: string): ConflictStep => ({
@@ -59,7 +59,10 @@ const cannotWrite = (target: StepTarget, reason: string): ConflictStep => ({
   forceable: false,
 });
 
-// ホームフォルダに導入すると、~/.claude/ と ~/CLAUDE.md がすべてのプロジェクトに効いてしまう
+/**
+ * dir がホームフォルダか。シンボリックリンクをたどった先も比べる。
+ * ホームフォルダに導入すると、~/.claude/ と ~/CLAUDE.md がすべてのプロジェクトに効いてしまうため、導入先にさせない
+ */
 export function isHomeDirectory(dir: string): boolean {
   const homeDir = os.homedir();
   if (path.resolve(dir) === path.resolve(homeDir)) return true;
