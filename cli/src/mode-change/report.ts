@@ -4,6 +4,7 @@ import path from 'node:path';
 import { formatMode } from '../composition/mode-list.ts';
 import { VERSION } from '../composition/package-info.ts';
 import { KaruraError, describeError } from '../errors.ts';
+import { findUnwritableReason } from '../target-project/file-writing.ts';
 import { BACKUP_DIR, REPORTS_DIR } from '../target-project/manifest.ts';
 import { DISCLAIMER, conflictsOf, listPlannedOperations, type ModeChangePlan, type PlannedFile } from './plan.ts';
 import { createUnifiedDiff } from './unified-diff.ts';
@@ -66,14 +67,16 @@ export function writeReport(plan: ModeChangePlan, stamp: string, now = new Date(
     '',
   ].join('\n');
   const absolutePath = path.join(plan.targetDir, reportPath);
+  const cannotWrite = (reason: string) =>
+    new KaruraError(`Cannot write the diff report: ${reason}`, [`  ${reportPath}`, `Make ${REPORTS_DIR}/ writable, then run again.`]);
+  // ほかの書き込みと同じく、シンボリックリンクはたどらない。レポートは確認の前に書くため、たどると答える前に導入先の外へ書いてしまう
+  const unwritableReason = findUnwritableReason(plan.targetDir, reportPath);
+  if (unwritableReason) throw cannotWrite(unwritableReason);
   try {
     fs.mkdirSync(path.dirname(absolutePath), { recursive: true });
     fs.writeFileSync(absolutePath, `${header}\n${conflicts.map(diffOf).join('\n')}`);
   } catch (error) {
-    throw new KaruraError(`Cannot write the diff report: ${describeError(error)}`, [
-      `  ${reportPath}`,
-      `Make ${REPORTS_DIR}/ writable, then run again.`,
-    ]);
+    throw cannotWrite(describeError(error));
   }
   return reportPath;
 }

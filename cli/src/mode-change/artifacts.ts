@@ -54,13 +54,15 @@ export function readOutputPaths(skillMd: Buffer | string): string[] {
 // 出力パスの <…> の部分に、/ を含まない 1 文字以上の任意の文字列が入るファイルに当てはまる正規表現
 const toOutputPattern = (outputPath: string) => new RegExp(`^${outputPath.split(/<[^<>]+>/).map(escapeRegExp).join('[^/]+')}$`);
 
-// モードの成果物を、成果物フローの箱の並びで返す。スキルと対応づかない箱と、出力パスの無いスキルは含めない
+// モードの成果物を、成果物フローの箱の並びで返す。スキルと対応づかない箱と、出力パスの無いスキルは含めない。
+// 出力パスはスキルごとに決まるので、1 つのスキルに対応づく箱が複数あれば、先に現れる箱の名前で 1 つにまとめる。
+// 箱ごとに分けると、同じファイルが当てはまる成果物が 2 つでき、2 つ目はファイルがあっても「まだ無い」になる
 function listModeArtifacts(composition: Composition): ModeArtifact[] {
   const contentOf = new Map(composition.files.map((file) => [file.path, file.content]));
   const artifacts: ModeArtifact[] = [];
   for (const { name } of composition.boxes) {
     const skill = composition.skillOfArtifact.get(name);
-    if (skill === undefined || artifacts.some((artifact) => artifact.name === name)) continue;
+    if (skill === undefined || artifacts.some((artifact) => artifact.skill === skill)) continue;
     // 箱に載っているスキルは、そのモードで使うスキルなので、合成結果に SKILL.md がある
     const outputPaths = readOutputPaths(contentOf.get(skillFile(skill))!);
     if (outputPaths.length > 0) artifacts.push({ name, skill, outputPaths, patterns: outputPaths.map(toOutputPattern) });

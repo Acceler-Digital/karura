@@ -222,6 +222,17 @@ describe('karura mode <モード ID>(モードの変更)', () => {
       'Error: .karura/manifest.json is broken: "files" is not in the expected format.\nTo reinstall in the mode you installed, run: karura init --mode <mode-id>\nNothing was changed.\n',
     );
   });
+
+  test('manifest.json のパスが導入先の中のファイルを指していなければ、壊れているとみなして止める', () => {
+    const dir = installLarge();
+    const manifest = readJson(dir, MANIFEST_FILE);
+    for (const filePath of ['../outside.md', 'docs/../../outside.md', '/outside.md', '..\\outside.md', 'docs//a.md', './a.md']) {
+      writeFile(dir, MANIFEST_FILE, JSON.stringify({ ...manifest, files: { ...manifest.files, [filePath]: '0'.repeat(64) } }));
+      const result = runMode(dir, 'poc', '--dry-run', '--json');
+      assertExitCode(result, 1);
+      assert.match(result.stderr, /^Error: \.karura\/manifest\.json is broken: "files" is not in the expected format\.\n/, filePath);
+    }
+  });
 });
 
 describe('karura init のモード', () => {

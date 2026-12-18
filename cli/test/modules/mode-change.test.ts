@@ -15,7 +15,7 @@ import { chooseStamp, diffOf, toPlanJson, writeReport } from '../../src/mode-cha
 import { createUnifiedDiff } from '../../src/mode-change/unified-diff.ts';
 import { MANIFEST_FILE, readManifest, sha256 } from '../../src/target-project/manifest.ts';
 import { exists, makeProject, makeTempDir, readJson, readText, writeFile } from '../helpers.ts';
-import { MODES, composedText, makeFixturePackage, makeSkillMd } from '../fixture-package.ts';
+import { MODES, composedText, makeFixturePackage, makeFlowSvg, makeSkillMd } from '../fixture-package.ts';
 
 const SKILL_A = '.claude/skills/skill-a/SKILL.md';
 const SKILL_B = '.claude/skills/skill-b/SKILL.md';
@@ -283,6 +283,16 @@ describe('成果物の判定(仕様書 §7.5)', () => {
     assert.ok(exists(dir, 'docs/reqs/common.md'));
   });
 
+  test('1 つのスキルの成果物が成果物フローに 2 つあっても、スキルの成果物として 1 つにまとめる', () => {
+    const twoBoxPackage = makeFixturePackage({
+      '.claude/skills/skill-d/SKILL.md': makeSkillMd({ artifacts: ['成果物D', '成果物E'], outputs: ['docs/d.md'] }),
+      'module/poc/docs/D0.project-management/artifact-flow.drawio.svg': makeFlowSvg(['成果物A', '成果物C', '成果物D', '成果物E']),
+    });
+    const missingOfSkillD = (dir: string) => plan(twoBoxPackage, dir).artifacts.missing.filter(({ skill }) => skill === 'skill-d');
+    assert.deepEqual(missingOfSkillD(install(twoBoxPackage, 'large', { 'docs/d.md': '# D\n' })), [], 'ファイルがあれば、まだ無いとしない');
+    assert.deepEqual(missingOfSkillD(install(twoBoxPackage)), [{ path: 'docs/d.md', name: '成果物D', skill: 'skill-d' }], '同じパスを 2 回示さない');
+  });
+
   test('出力パスは「outputする成果物」の表の、docs/ で始まるインラインコードから読む', () => {
     const skillMd = `${makeSkillMd({ outputs: ['docs/x.md', 'docs/y/<id>.md'] })}\n## 使用するテンプレート\n\n| \`docs/z.md\` | 対象外 |\n`;
     assert.deepEqual(readOutputPaths(skillMd), ['docs/x.md', 'docs/y/<id>.md']);
@@ -386,6 +396,28 @@ describe('適用できないとき(仕様書 §9)', () => {
     assert.ok(!exists(dir, 'docs/reqs/hearing.md'));
   });
 
+  test('最初の書き込みで失敗したら、退避を終えていても、何も変えていないと示す', () => {
+    const dir = projectWithArtifactsAndChanges();
+    const failingOperations: FileOperations = {
+      writeFile: (filePath) => {
+        throw Object.assign(new Error(`EBUSY: resource busy or locked, open '${filePath}'`), { code: 'EBUSY' });
+      },
+      copyFile: fs.copyFileSync,
+      rm: (filePath) => fs.rmSync(filePath),
+      rename: fs.renameSync,
+    };
+    const answers: ModeChangeAnswers = { conflicts: 'overwrite', moveUnusedArtifacts: true };
+    assert.throws(() => applyModeChange(plan(packageRoot, dir), answers, { stamp: STAMP, fileOperations: failingOperations }), (error: unknown) => {
+      assert.ok(error instanceof KaruraError && !error.changed);
+      assert.deepEqual(error.details.slice(1), [
+        `Your files are backed up in ${BACKUP}/.`,
+        'Close any app that is using the file, then run the same command again to finish.',
+      ]);
+      return true;
+    });
+    assertNothingChanged(dir);
+  });
+
   function projectWithArtifactsAndChanges(): string {
     const dir = install(packageRoot, 'large', { 'docs/reqs/hearing.md': '# B のひとつ\n' });
     writeFile(dir, SKILL_A, '# 修正した\n');
@@ -418,6 +450,21 @@ describe('差分のレポートと退避用のフォルダ(仕様書 §7.7・§4
       assert.deepEqual(error.details, [`  .karura/reports/mode-change-${STAMP}.diff`, 'Make .karura/reports/ writable, then run again.']);
       return true;
     });
+  });
+
+  test('レポートのフォルダがシンボリックリンクなら、たどらずに止める', () => {
+    const packageRoot = makeFixturePackage();
+    const dir = install(packageRoot);
+    writeFile(dir, SKILL_A, '# 修正した\n');
+    const outsideDir = makeTempDir();
+    // Windows でも管理者の権限なしに作れるよう、ジャンクションにする。Windows 以外では、ふつうのシンボリックリンクになる
+    fs.symlinkSync(outsideDir, path.join(dir, '.karura/reports'), 'junction');
+    assert.throws(() => writeReport(plan(packageRoot, dir), STAMP), (error: unknown) => {
+      assert.ok(error instanceof KaruraError && !error.changed);
+      assert.equal(error.message, 'Cannot write the diff report: .karura/reports is a symbolic link');
+      return true;
+    });
+    assert.deepEqual(fs.readdirSync(outsideDir), []);
   });
 
   test('日時は YYYYMMDD-HHmmss。同じ名前があれば -2・-3 を付ける', () => {

@@ -195,13 +195,16 @@ export function applyModeChange(
 
   const absolute = (relativePath: string) => path.join(targetDir, relativePath);
   const toBackup = (relativePath: string) => path.join(targetDir, backupDir!, toBackupPath(relativePath));
+  let backupFinished = false;
+  // 導入先のファイル(Karura のファイル・成果物・台帳)を 1 つでも書いた・消した・移したか(仕様書 §9.1)。
+  // 各操作が成功した直後に立てる。操作の前に立てると、最初の操作で失敗したとき、何も変えていないのに変えたと示してしまう
   let changed = false;
   const run = (verb: string, relativePath: string, operation: () => void) => {
     try {
       operation();
     } catch (error) {
       // 退避の途中で失敗したときは、すべてを写せていないので、退避用のフォルダの行を出さない
-      const backupExists = changed && backupDir !== null && fs.existsSync(path.join(targetDir, backupDir));
+      const backupExists = backupFinished && backupDir !== null && fs.existsSync(path.join(targetDir, backupDir));
       throw new KaruraError(
         'Could not finish changing the mode.',
         [
@@ -224,12 +227,13 @@ export function applyModeChange(
       });
     }
   }
-  changed = true;
+  backupFinished = true;
   // 2. 書き込み
   for (const { path: writePath, content, executable } of operations.writes) {
     run('write', writePath, () => {
       ensureParent(absolute(writePath));
       fileOperations.writeFile(absolute(writePath), content);
+      changed = true;
       if (executable) addExecutePermission(absolute(writePath));
     });
   }
@@ -237,6 +241,7 @@ export function applyModeChange(
   for (const deletePath of operations.deletes) {
     run('delete', deletePath, () => {
       fileOperations.rm(absolute(deletePath));
+      changed = true;
       removeEmptyParents(targetDir, absolute(deletePath));
     });
   }
@@ -245,6 +250,7 @@ export function applyModeChange(
     run('move', movePath, () => {
       ensureParent(toBackup(movePath));
       fileOperations.rename(absolute(movePath), toBackup(movePath));
+      changed = true;
     });
   }
   // 5. 台帳。新しいモードとハッシュを、最後に 1 回で書く。途中で止まったときは台帳が前のモードのまま残り、

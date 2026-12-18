@@ -34,6 +34,11 @@ export const manifestContent = (mode: string, files: Record<string, string>) => 
 
 const SHA256 = /^[0-9a-f]{64}$/;
 
+// 導入記録のパスは、Karura が書いたファイルの、導入先からの相対パス(区切りは /)。
+// 導入先の外を指すパスを受け入れると、導入先の外のファイルを読んで差分のレポートに書き、上書きを選ぶと消してしまう
+const isPathInsideProject = (relativePath: string) =>
+  relativePath.split('/').every((segment) => segment !== '' && segment !== '.' && segment !== '..' && !segment.includes('\\'));
+
 /** 導入先に、karura init で一度でも導入したことがあるか。導入すると、最後に必ず導入記録を書く */
 export function isInstalled(targetDir: string): boolean {
   return fs.existsSync(path.join(targetDir, MANIFEST_FILE));
@@ -95,7 +100,8 @@ export function readManifest(targetDir: string, modeList: ModeList): Manifest {
   if (typeof manifest.karuraVersion !== 'string') throw brokenManifest('"karuraVersion" is missing.');
   const mode = checkMode(manifest, modeList);
   const { files } = manifest;
-  if (!isPlainObject(files) || !Object.values(files).every((hash) => typeof hash === 'string' && SHA256.test(hash))) {
+  const isExpectedEntry = ([filePath, hash]: [string, unknown]) => isPathInsideProject(filePath) && typeof hash === 'string' && SHA256.test(hash);
+  if (!isPlainObject(files) || !Object.entries(files).every(isExpectedEntry)) {
     throw brokenManifest('"files" is not in the expected format.');
   }
   return { karuraVersion: manifest.karuraVersion, mode, files: files as Record<string, string> };
