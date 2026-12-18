@@ -6,7 +6,7 @@ import path from 'node:path';
 import type { ModeList } from '../composition/mode-list.ts';
 import { VERSION } from '../composition/package-info.ts';
 import { KaruraError } from '../errors.ts';
-import { isPlainObject, parseJsonText, toJsonBuffer } from '../json-text.ts';
+import { isPlainObject, parseJsonText, toJsonBuffer } from '../text.ts';
 
 export const KARURA_DIR = '.karura/';
 /** 導入記録(台帳)。今のモードと、そのモードで Karura が書いたファイルのハッシュを、1 つのファイルにまとめて持つ(仕様書 §4.3) */

@@ -2,7 +2,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { KaruraError, messageOf } from '../errors.ts';
-import { isPlainObject } from '../json-text.ts';
+import { isPlainObject } from '../text.ts';
 import { PACKAGE_ROOT } from './package-info.ts';
 
 /** モード別の部品(module/<モード ID>/)と、モードの一覧を置くフォルダ */

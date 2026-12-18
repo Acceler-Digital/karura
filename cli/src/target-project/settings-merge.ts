@@ -1,6 +1,6 @@
 // KARURA の .claude/settings.json を、導入先の既存の settings.json に足す。init と mode-change の両方が使う
 import { isDeepStrictEqual } from 'node:util';
-import { isPlainObject, parseJsonText, toJsonBuffer } from '../json-text.ts';
+import { isPlainObject, parseJsonText, toJsonBuffer } from '../text.ts';
 
 // 既存があれば上書きせず、足りない設定だけを足す
 export const SETTINGS_FILE = '.claude/settings.json';
