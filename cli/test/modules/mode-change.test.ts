@@ -6,7 +6,7 @@ import { describe, test } from 'node:test';
 import { composeFiles } from '../../src/composition/compose.ts';
 import { loadModes } from '../../src/composition/mode-list.ts';
 import { KaruraError } from '../../src/errors.ts';
-import { applyPlan } from '../../src/init/apply.ts';
+import { applyInitPlan } from '../../src/init/apply.ts';
 import { planInit } from '../../src/init/plan.ts';
 import { applyModeChange, toBackupPath, type FileOperations, type ModeChangeAnswers } from '../../src/mode-change/apply.ts';
 import { readOutputPaths } from '../../src/mode-change/artifacts.ts';
@@ -33,7 +33,7 @@ const POC_CLAUDE_MD_PATCH = { 'module/poc/CLAUDE.md.patch': '<!-- karura:append 
  */
 function install(packageRoot: string, mode = 'large', files: Record<string, string> = {}): string {
   const dir = makeProject(files);
-  applyPlan(planInit(dir, composeFiles(mode, packageRoot), mode, { keepExisting: true }));
+  applyInitPlan(planInit(dir, composeFiles(mode, packageRoot), mode, { keepExisting: true }));
   return dir;
 }
 
@@ -350,6 +350,8 @@ describe('適用できないとき(仕様書 §9)', () => {
     linkTo(SKILL_B);
     assert.throws(() => applyModeChange(plan(packageRoot, dir), KEEP, { stamp: STAMP }), (error: unknown) => {
       assert.ok(error instanceof KaruraError && !error.changed);
+      // karura-mode スキルが、何も変わっていない失敗と見分けるのに使う文言(SKILL.md)
+      assert.equal(error.message, 'Cannot change the mode because the following files cannot be written:');
       assert.deepEqual(error.details, [
         `  ${SKILL_A} (hard-linked to another file)`,
         `  ${SKILL_B} (hard-linked to another file)`,
@@ -375,7 +377,9 @@ describe('適用できないとき(仕様書 §9)', () => {
     const answers: ModeChangeAnswers = { conflicts: 'overwrite', moveUnusedArtifacts: true };
     assert.throws(() => applyModeChange(plan(packageRoot, dir), answers, { stamp: STAMP, fileOperations: failingOperations }), (error: unknown) => {
       assert.ok(error instanceof KaruraError && error.changed);
-      assert.match(error.details[0]!, /^ {2}Could not write \S+: EBUSY: resource busy or locked$/);
+      // karura-mode スキルが、途中で止まった失敗と見分けるのに使う文言(SKILL.md)
+      assert.equal(error.message, 'Could not finish changing the mode.');
+      assert.match(error.details[0]!,/^ {2}Could not write \S+: EBUSY: resource busy or locked$/);
       assert.deepEqual(error.details.slice(1), [
         `Your files are backed up in ${BACKUP}/.`,
         'Close any app that is using the file, then run the same command again to finish.',

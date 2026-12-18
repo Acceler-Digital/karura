@@ -9,9 +9,9 @@ import { MANIFEST_FILE, manifestContent, sha256 } from '../target-project/manife
 import { SETTINGS_FILE, mergeSettings } from '../target-project/settings-merge.ts';
 
 /** 導入先の 1 ファイルに対する操作 */
-export type Action = 'create' | 'overwrite' | 'merge' | 'skip' | 'conflict';
+export type InitAction = 'create' | 'overwrite' | 'merge' | 'skip' | 'conflict';
 type WriteAction = 'create' | 'overwrite' | 'merge';
-const WRITE_ACTIONS: ReadonlySet<Action> = new Set<WriteAction>(['create', 'overwrite', 'merge']);
+const WRITE_ACTIONS: ReadonlySet<InitAction> = new Set<WriteAction>(['create', 'overwrite', 'merge']);
 
 /** 操作の対象のファイル */
 interface StepTarget {
@@ -39,7 +39,7 @@ export interface ConflictStep extends StepTarget {
   forceable: boolean;
 }
 
-/** 導入先の 1 ファイルに対する操作。planInit が作り、applyPlan が実行する */
+/** 導入先の 1 ファイルに対する操作。planInit が作り、applyInitPlan が実行する */
 export type Step = WritableStep | ConflictStep;
 
 export interface PlanOptions {

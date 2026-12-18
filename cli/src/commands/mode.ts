@@ -1,4 +1,4 @@
-// karura mode: 導入済みのプロジェクトの今のモードを示す。モード ID を付けると、モードを変える(switch-mode.ts)
+// karura mode: 導入済みのプロジェクトの今のモードを示す。モード ID を付けると、モードを変える(change-mode.ts)
 import { findMode, formatMode, loadModes, type ModeList } from '../composition/mode-list.ts';
 import { KaruraError } from '../errors.ts';
 import { emptyPlan } from '../mode-change/plan.ts';
@@ -6,7 +6,7 @@ import { toPlanJson } from '../mode-change/report.ts';
 import { isInstalled, readCurrentMode } from '../target-project/manifest.ts';
 import { EXIT_CODE } from './exit-status.ts';
 import { formatModeRow, printJson } from './shared-display.ts';
-import { switchMode } from './switch-mode.ts';
+import { changeMode } from './change-mode.ts';
 
 function notInstalledError(targetDir: string, modeId: string): KaruraError {
   return new KaruraError(`KARURA is not installed in ${targetDir}`, [`To install it, run: karura init --mode ${modeId}`]);
@@ -45,5 +45,5 @@ export async function runMode(modeId: string, { dryRun, json }: { dryRun: boolea
     else console.log(`The mode is already ${formatMode(mode)}. Nothing was changed.`);
     return EXIT_CODE.SUCCESS;
   }
-  return switchMode(targetDir, modeId, { dryRun, json, suggestedCommand: `karura mode ${modeId} --dry-run` });
+  return changeMode(targetDir, modeId, { dryRun, json, suggestedCommand: `karura mode ${modeId} --dry-run` });
 }

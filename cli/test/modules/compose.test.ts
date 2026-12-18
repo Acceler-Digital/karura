@@ -17,6 +17,8 @@ function composeFailures(root: string, mode = 'poc') {
     composeMode(mode, root);
   } catch (error) {
     assert.ok(error instanceof ComposeError, String(error));
+    // karura-mode スキルが、KARURA のパッケージの不備と見分けるのに使う文言(SKILL.md)
+    assert.equal(error.message, `Could not build the files to install for the ${mode} mode.`);
     return error.failures.map(({ source, message }) => `${source}: ${message}`);
   }
   assert.fail('composing should fail');
@@ -250,6 +252,12 @@ describe('合成の失敗', () => {
     assert.match(composeFailures(brokenModes, 'large').join('\n'), /"default" must be one of the mode IDs \(large\)/);
     const unknownBase = makeFixturePackage({ 'module/modes.json': JSON.stringify({ base: 'x', default: 'large', modes: [{ id: 'large', label: 'L', description: 'd', notice: 'n' }] }) });
     assert.match(composeFailures(unknownBase, 'large').join('\n'), /"base" must be one of the mode IDs \(large\)/);
+  });
+
+  test('modes.json を読めない・誤りがあるときは、パッケージの不備と分かる文言で止める', () => {
+    // karura-mode スキルが、KARURA のパッケージの不備と見分けるのに使う文言(SKILL.md)
+    assert.throws(() => loadModes(makeFixturePackage({ 'module/modes.json': null })), { message: /^Cannot read module\/modes\.json: / });
+    assert.throws(() => loadModes(makeFixturePackage({ 'module/modes.json': '{ "modes": [] }' })), { message: 'module/modes.json is broken.' });
   });
 
   test('部品のフォルダが無いモードは、失敗にせず、ベースと同じファイルにする', () => {

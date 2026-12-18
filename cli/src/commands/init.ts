@@ -1,12 +1,12 @@
-// karura init: KARURA を導入する(仕様書 §6)。導入済みのプロジェクトで別のモードを指定されたら、モードを変える(switch-mode.ts)
+// karura init: KARURA を導入する(仕様書 §6)。導入済みのプロジェクトで別のモードを指定されたら、モードを変える(change-mode.ts)
 import path from 'node:path';
 import { composeFiles } from '../composition/compose.ts';
 import { findMode, formatMode, loadModes, type ModeDefinition, type ModeList } from '../composition/mode-list.ts';
 import { VERSION } from '../composition/package-info.ts';
 import { KaruraError } from '../errors.ts';
 import { relativePathInside } from '../file-paths.ts';
-import { applyPlan } from '../init/apply.ts';
-import { isHomeDirectory, planInit, type Action, type ConflictStep, type Step } from '../init/plan.ts';
+import { applyInitPlan } from '../init/apply.ts';
+import { isHomeDirectory, planInit, type ConflictStep, type InitAction, type Step } from '../init/plan.ts';
 import { toKaruraCopyPath } from '../target-project/karura-copy.ts';
 import { isInstalled, isStateFile, readCurrentMode } from '../target-project/manifest.ts';
 import { showBanner } from '../terminal/banner.ts';
@@ -25,9 +25,9 @@ import {
   type ConflictResolution,
   type NextStep,
 } from './shared-display.ts';
-import { switchMode } from './switch-mode.ts';
+import { changeMode } from './change-mode.ts';
 
-const PLAN_LABELS: Record<Action, string> = {
+const PLAN_LABELS: Record<InitAction, string> = {
   create: 'create',
   overwrite: 'overwrite',
   merge: 'merge',
@@ -35,7 +35,7 @@ const PLAN_LABELS: Record<Action, string> = {
   conflict: 'conflict',
 };
 // 導入後に、利用者の既存のファイルに手を入れたものだけを示す。導入記録などの .karura/ のファイルは KARURA が管理するので示さない
-const CHANGED_EXISTING_LABELS: Partial<Record<Action, string>> = {
+const CHANGED_EXISTING_LABELS: Partial<Record<InitAction, string>> = {
   overwrite: 'overwritten',
   merge: 'merged',
 };
@@ -152,7 +152,7 @@ function readModeIfReadable(targetDir: string, modeList: ModeList): string | nul
  * karura init: dir に KARURA を導入し、終了コードを返す。
  * 使うモードは、導入済みなら導入記録のモード、未導入なら --mode のモードにする。--mode が無ければ端末で選ばせ、
  * 尋ねられないとき(端末でない・--dry-run)は既定のモードにする。
- * 導入済みのプロジェクトで別のモードを指定されたら、switchMode() でモードを変える。
+ * 導入済みのプロジェクトで別のモードを指定されたら、changeMode() でモードを変える。
  * 内容の違う既存のファイルは、--force なら上書きし、そうでなければ端末で扱いを尋ねる。尋ねられなければ、何も書かずに失敗を返す。
  * 使い方の誤りは UsageError を、導入記録が壊れているときや合成に失敗したときは KaruraError を投げる
  */
@@ -180,7 +180,7 @@ export async function runInit(
       // モードを変えるときは、利用者のファイルを上書きする前に必ず確認するため、--force は使えない
       if (force) throw new UsageError('--force cannot be used to change the mode. Run again without --force, and check what will change.');
       const dirArgument = dir === '.' ? '' : ` ${quoteArgument(dir)}`;
-      return switchMode(targetDir, requestedMode, {
+      return changeMode(targetDir, requestedMode, {
         dryRun,
         json: false,
         suggestedCommand: `karura init${dirArgument} --mode ${requestedMode} --dry-run`,
@@ -236,7 +236,7 @@ export async function runInit(
     printConflicts(conflicts);
     return EXIT_CODE.FAILURE;
   }
-  applyPlan(steps);
+  applyInitPlan(steps);
   printSummary(steps, targetDir, modeDefinition);
   return EXIT_CODE.SUCCESS;
 }

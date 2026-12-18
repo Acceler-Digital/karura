@@ -9,7 +9,7 @@ import { writesFile, type Step } from './plan.ts';
  * 書くのは create・overwrite・merge の操作だけで、steps の順に書く。途中で失敗したら、書いたものは戻さずに例外を投げる。
  * 導入記録は planInit が最後に置くので、途中で止まっても導入記録は書き換わらない
  */
-export function applyPlan(steps: Step[]): void {
+export function applyInitPlan(steps: Step[]): void {
   if (steps.some((step) => step.action === 'conflict')) {
     throw new Error('Cannot write files while there are conflicts.');
   }

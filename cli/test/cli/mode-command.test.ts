@@ -7,7 +7,7 @@ import path from 'node:path';
 import { describe, test } from 'node:test';
 import { composeFiles } from '../../src/composition/compose.ts';
 import { loadModes } from '../../src/composition/mode-list.ts';
-import { applyPlan } from '../../src/init/apply.ts';
+import { applyInitPlan } from '../../src/init/apply.ts';
 import { planInit } from '../../src/init/plan.ts';
 import { MANIFEST_FILE } from '../../src/target-project/manifest.ts';
 import { CANCELED, assertExitCode, exists, makeTempDir, readJson, readText, runKarura, runKaruraInTerminal, runKaruraWith, writeFile } from '../helpers.ts';
@@ -17,7 +17,7 @@ const LARGE_FILES = composeFiles('large');
 /** 大規模モードで導入したプロジェクトを作る。karura init --mode large と同じ導入を、karura を起動せずに行う */
 function installLarge(): string {
   const dir = makeTempDir();
-  applyPlan(planInit(dir, LARGE_FILES, 'large'));
+  applyInitPlan(planInit(dir, LARGE_FILES, 'large'));
   return dir;
 }
 
