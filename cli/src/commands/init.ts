@@ -131,11 +131,17 @@ async function chooseConflictResolution(conflicts: ConflictStep[]): Promise<Conf
   return (await chooseByNumber(CONFLICT_CHOICES, { question: SELECT_OPTION, defaultValue: 'cancel' })) ?? 'cancel';
 }
 
-/** 導入するモードを選ばせる(仕様書 §6.4)。キャンセルなら null を返す */
-async function chooseMode(modeList: ModeList): Promise<string | null> {
+/**
+ * 未導入で --mode が無いときに、導入するモードを決める(仕様書 §6.4)。端末なら選ばせ、
+ * 尋ねられないとき(端末でない・--dry-run)は既定のモードにする。キャンセルなら null を返す
+ */
+async function chooseMode(modeList: ModeList, { dryRun }: { dryRun: boolean }): Promise<string | null> {
+  if (!canAsk() || dryRun) return modeList.default;
   console.log('Which mode do you want to use?');
   const choices = modeList.modes.map((mode) => ({ value: mode.id, label: formatMode(mode), description: mode.description }));
-  return chooseByNumber(choices, { question: SELECT_OPTION, defaultValue: modeList.default });
+  const chosen = await chooseByNumber(choices, { question: SELECT_OPTION, defaultValue: modeList.default });
+  if (chosen !== null) console.log('');
+  return chosen;
 }
 
 // 導入記録から今のモードを読む。導入記録が壊れていて読めなければ null を返す
@@ -169,37 +175,27 @@ export async function runInit(
   const modeList = loadModes();
   // 書き込む前に調べる。書き込むと導入記録ができるため
   const installedBefore = isInstalled(targetDir);
-  // 使うモードを決める(仕様書 §6.4)
-  let mode: string;
+  let currentMode: string | null = null;
   if (installedBefore) {
     // 導入記録が壊れていて今のモードが分からなくても、--mode を付ければ、そのモードで入れ直せる(仕様書 §9.3)
-    const currentMode = requestedMode === undefined ? readCurrentMode(targetDir, modeList) : readModeIfReadable(targetDir, modeList);
-    if (currentMode === null) {
-      mode = requestedMode!;
-    } else if (requestedMode !== undefined && requestedMode !== currentMode) {
-      // モードを変えるときは、利用者のファイルを上書きする前に必ず確認するため、--force は使えない
-      if (force) throw new UsageError('--force cannot be used to change the mode. Run again without --force, and check what will change.');
-      const dirArgument = dir === '.' ? '' : ` ${quoteArgument(dir)}`;
-      return changeMode(targetDir, requestedMode, {
-        dryRun,
-        json: false,
-        suggestedCommand: `karura init${dirArgument} --mode ${requestedMode} --dry-run`,
-      });
-    } else {
-      mode = currentMode;
-    }
-  } else if (requestedMode !== undefined) {
-    mode = requestedMode;
-  } else if (canAsk() && !dryRun) {
-    const chosen = await chooseMode(modeList);
-    if (chosen === null) {
-      console.log(CANCELED);
-      return EXIT_CODE.FAILURE;
-    }
-    console.log('');
-    mode = chosen;
-  } else {
-    mode = modeList.default;
+    currentMode = requestedMode === undefined ? readCurrentMode(targetDir, modeList) : readModeIfReadable(targetDir, modeList);
+  }
+  // 導入済みのプロジェクトで今と違うモードを指定されたら、モードを変える
+  if (currentMode !== null && requestedMode !== undefined && requestedMode !== currentMode) {
+    // モードを変えるときは、利用者のファイルを上書きする前に必ず確認するため、--force は使えない
+    if (force) throw new UsageError('--force cannot be used to change the mode. Run again without --force, and check what will change.');
+    const dirArgument = dir === '.' ? '' : ` ${quoteArgument(dir)}`;
+    return changeMode(targetDir, requestedMode, {
+      dryRun,
+      json: false,
+      suggestedCommand: `karura init${dirArgument} --mode ${requestedMode} --dry-run`,
+    });
+  }
+  // 使うモードを決める(仕様書 §6.4)。今のモード・--mode のモードの順に使い、どちらも無ければ選ばせる
+  const mode = currentMode ?? requestedMode ?? (await chooseMode(modeList, { dryRun }));
+  if (mode === null) {
+    console.log(CANCELED);
+    return EXIT_CODE.FAILURE;
   }
 
   const files = composeFiles(mode);
