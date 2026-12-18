@@ -45,5 +45,5 @@ export async function runMode(modeId: string, { dryRun, json }: { dryRun: boolea
     else console.log(`The mode is already ${formatMode(mode)}. Nothing was changed.`);
     return EXIT_CODE.SUCCESS;
   }
-  return switchMode(targetDir, modeId, { dryRun, json, dryRunCommand: `karura mode ${modeId} --dry-run` });
+  return switchMode(targetDir, modeId, { dryRun, json, suggestedCommand: `karura mode ${modeId} --dry-run` });
 }

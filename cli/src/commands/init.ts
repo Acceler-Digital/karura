@@ -183,7 +183,7 @@ export async function runInit(
       return switchMode(targetDir, requestedMode, {
         dryRun,
         json: false,
-        dryRunCommand: `karura init${dirArgument} --mode ${requestedMode} --dry-run`,
+        suggestedCommand: `karura init${dirArgument} --mode ${requestedMode} --dry-run`,
       });
     } else {
       mode = currentMode;

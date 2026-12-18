@@ -159,17 +159,17 @@ function printModeChangeSummary(plan: ModeChangePlan, result: ModeChangeResult):
 
 /**
  * 導入済みのプロジェクトのモードを、今のモードから toMode へ変える。
- * dryRunCommand は、端末でないときに示す、計画を見るためのコマンド
+ * suggestedCommand は、端末でないときに示す、計画を見るためのコマンド
  */
 export async function switchMode(
   targetDir: string,
   toMode: string,
-  { dryRun, json, dryRunCommand }: { dryRun: boolean; json: boolean; dryRunCommand: string },
+  { dryRun, json, suggestedCommand }: { dryRun: boolean; json: boolean; suggestedCommand: string },
 ): Promise<number> {
   const manifest = readManifestForModeChange(targetDir);
   if (!dryRun && !canAsk()) {
     throw new KaruraError('Run the mode change in a terminal, so that you can confirm what will change.', [
-      `To see what will change, run: ${dryRunCommand}`,
+      `To see what will change, run: ${suggestedCommand}`,
     ]);
   }
   const plan = planModeChange(targetDir, toMode, { manifest });

@@ -44,7 +44,7 @@ export const mergeStep = (pairs: [copyPath: string, originalPath: string][]): Ne
 });
 
 export type ConflictResolution = 'keep' | 'overwrite' | 'cancel';
-// 何も変えずに済むキャンセルの選択肢。Enter だけのときの既定にする
+// 何も変えずに済むキャンセルの選択肢。呼び出し側は、何も打たずに Enter を押したときにこれが選ばれるよう、defaultValue に 'cancel' を渡す
 export const CANCEL_CHOICE: Choice<ConflictResolution> = { value: 'cancel', label: 'Cancel (nothing will be changed)' };
 
 export const SELECT_OPTION = 'Select an option';
