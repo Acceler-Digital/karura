@@ -97,18 +97,16 @@ async function main(argv: string[]): Promise<number> {
 try {
   process.exitCode = await main(process.argv.slice(2));
 } catch (error) {
+  console.error(`Error: ${messageOf(error)}`);
   if (error instanceof UsageError) {
-    console.error(`Error: ${error.message}`);
     console.error("\nRun 'karura --help' for usage.");
     process.exitCode = EXIT_CODE.USAGE_ERROR;
   } else if (error instanceof KaruraError) {
     // 何が起きたか・次に何をするか・導入先をどうしたかを示す(仕様書 §9.1)
-    console.error(`Error: ${error.message}`);
     for (const line of error.details) console.error(line);
     console.error(error.changed ? 'Some files have already been changed.' : 'Nothing was changed.');
     process.exitCode = EXIT_CODE.FAILURE;
   } else {
-    console.error(`Error: ${messageOf(error)}`);
     process.exitCode = EXIT_CODE.FAILURE;
   }
 } finally {
