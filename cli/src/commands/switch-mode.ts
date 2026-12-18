@@ -180,7 +180,7 @@ export async function switchMode(
       printModePlan(plan, null);
       console.log(dryRunNote(targetDir));
     }
-    // 確認の対象があっても成功として返す。確認は本番の実行で行うため
+    // 確認の対象があっても成功として返す。確認は、--dry-run を付けずに実行したときに行うため
     return EXIT_CODE.SUCCESS;
   }
   // レポートのファイル名と、レポートの中の作った日時を同じ時刻にする

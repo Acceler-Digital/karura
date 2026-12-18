@@ -228,7 +228,8 @@ export async function runInit(
   const modeDefinition = findMode(modeList, mode);
   if (dryRun) {
     printPlan(steps, targetDir, modeDefinition);
-    // 本番で衝突するなら、dry-run でも失敗として返す
+    // 衝突(そのままでは書き込めないファイル)があれば、--dry-run でも失敗(終了コード 1)を返す。
+    // --dry-run を付けずに実行したとき、尋ねられずにそのまま導入できるかを、終了コードで確かめられるようにするため
     return hasConflicts ? EXIT_CODE.FAILURE : EXIT_CODE.SUCCESS;
   }
   if (hasConflicts) {
