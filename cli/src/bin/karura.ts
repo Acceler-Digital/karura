@@ -5,13 +5,15 @@ import { EXIT_CODE, UsageError } from '../commands/exit-status.ts';
 import { runInit } from '../commands/init.ts';
 import { runMode, showMode } from '../commands/mode.ts';
 import { formatModeRow } from '../commands/shared-display.ts';
-import { loadModes, type ModeList } from '../composition/mode-list.ts';
+import { loadModes } from '../composition/mode-list.ts';
 import { VERSION } from '../composition/package-info.ts';
 import { KaruraError, messageOf } from '../errors.ts';
 import { closePrompts } from '../terminal/prompt.ts';
 
 // モードの一覧は modes.json から作る。モードを足したときに、ヘルプの文言を直さずに済むようにするため
-const helpText = (modeList: ModeList) => `KARURA v${VERSION}
+function helpText(): string {
+  const modeList = loadModes();
+  return `KARURA v${VERSION}
 
 Usage:
   karura init [dir]       Install KARURA's skills and conventions into dir (default: current directory)
@@ -29,6 +31,7 @@ Options:
 Modes:
 ${modeList.modes.map(({ id, label }) => `  ${formatModeRow(id, label)}${id === modeList.default ? ' (default)' : ''}`).join('\n')}
 `;
+}
 
 function parseCommandLine(argv: string[]) {
   try {
@@ -49,8 +52,8 @@ function parseCommandLine(argv: string[]) {
   }
 }
 
-function assertKnownMode(modeList: ModeList, modeId: string): void {
-  const ids = modeList.modes.map(({ id }) => id);
+function assertKnownMode(modeId: string): void {
+  const ids = loadModes().modes.map(({ id }) => id);
   if (!ids.includes(modeId)) throw new UsageError(`Unknown mode: ${modeId}. Choose one of: ${ids.join(', ')}`);
 }
 
@@ -64,14 +67,14 @@ async function main(argv: string[]): Promise<number> {
     return EXIT_CODE.SUCCESS;
   }
   if (options.help || command === undefined) {
-    console.log(helpText(loadModes()));
+    console.log(helpText());
     return EXIT_CODE.SUCCESS;
   }
   // 使い方の誤りは、導入先を調べる前に確かめる(仕様書 §6.6)
   if (command === 'init') {
     if (commandArgs.length > 1) throw new UsageError('init takes at most one directory.');
     if (options.json) throw new UsageError('--json can only be used with mode.');
-    if (options.mode !== undefined) assertKnownMode(loadModes(), options.mode);
+    if (options.mode !== undefined) assertKnownMode(options.mode);
     const [dir = '.'] = commandArgs;
     return runInit(dir, { force: options.force, dryRun, mode: options.mode });
   }
@@ -85,7 +88,7 @@ async function main(argv: string[]): Promise<number> {
       return showMode({ json: options.json });
     }
     if (options.json && !dryRun) throw new UsageError('--json needs --dry-run when changing the mode.');
-    assertKnownMode(loadModes(), modeId);
+    assertKnownMode(modeId);
     return runMode(modeId, { dryRun, json: options.json });
   }
   throw new UsageError(`Unknown command: ${command}`);
