@@ -85,7 +85,7 @@ export const MODES = {
 export function makeFixturePackage(extraFiles: Record<string, string | null> = {}): string {
   const root = makeTempDir();
   const files: Record<string, string | null> = {
-    'package.json': JSON.stringify({ name: '@test/karura', version: VERSION, files: ['module', '.claude', 'CLAUDE.md', 'docs/D0.project-management/artifact-flow.drawio.svg'] }),
+    'package.json': JSON.stringify({ name: '@test/karura', version: VERSION, files: ['modes', '.claude', 'CLAUDE.md'] }),
     'CLAUDE.md': '# 規約\n',
     '.claude/settings.json': `${JSON.stringify({ hooks: { PostToolUse: [] } }, null, 2)}\n`,
     '.claude/skills/skill-a/SKILL.md': makeSkillMd({ artifacts: ['成果物A'], outputs: ['docs/a.md'], body: '## 手順\n\n1. 書く\n' }),
@@ -94,11 +94,11 @@ export function makeFixturePackage(extraFiles: Record<string, string | null> = {
     '.claude/skills/skill-c/SKILL.md': makeSkillMd({ artifacts: ['成果物C'], outputs: ['docs/reqs/common.md'] }),
     '.claude/skills/skill-d/SKILL.md': makeSkillMd({ artifacts: ['成果物D'], outputs: ['docs/d.md'] }),
     '.claude/skills/tool/SKILL.md': makeSkillMd({}),
-    'docs/D0.project-management/artifact-flow.drawio.svg': makeFlowSvg(['成果物A', '成果物B', '成果物C', '成果物D']),
-    'module/modes.json': JSON.stringify(MODES, null, 2),
-    'module/poc/docs/D0.project-management/artifact-flow.drawio.svg': makeFlowSvg(['成果物A', '成果物C', '成果物D']),
-    'module/poc/claude/skills/skill-a/SKILL.md.patch': '<!-- karura:append "## 手順" -->\n2. PoC では簡単に書く\n',
-    'module/poc/claude/skills/skill-a/poc-notes.md': '# PoC のメモ\n',
+    'modes/large/artifact-flow.drawio.svg': makeFlowSvg(['成果物A', '成果物B', '成果物C', '成果物D']),
+    'modes/modes.json': JSON.stringify(MODES, null, 2),
+    'modes/poc/artifact-flow.drawio.svg': makeFlowSvg(['成果物A', '成果物C', '成果物D']),
+    'modes/poc/claude/skills/skill-a/SKILL.md.patch': '<!-- karura:append "## 手順" -->\n2. PoC では簡単に書く\n',
+    'modes/poc/claude/skills/skill-a/poc-notes.md': '# PoC のメモ\n',
     ...extraFiles,
   };
   for (const [relativePath, content] of Object.entries(files)) {

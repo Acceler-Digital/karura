@@ -6,7 +6,7 @@
     既定の出力: docs/D0.project-management/artifact-list.csv
 
 列と情報源:
-    フェーズ / 成果物名 / 上流成果物 … 成果物フロー図(docs/D0.project-management/artifact-flow.drawio.svg)
+    フェーズ / 成果物名 / 上流成果物 … 大規模の成果物フロー図(modes/large/artifact-flow.drawio.svg)
     スキル名                          … 各スキルの SKILL.md フロントマターの artifacts-ja(図の成果物名と同じ名前を書く)
     出力パス                          … 各スキルの SKILL.md「output(アウトプット)する成果物」の表
     成果物略号                        … CLAUDE.md §7 の成果物略号の表
@@ -42,7 +42,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 
 REPO_ROOT = Path(__file__).resolve().parent.parent
-FLOW_SVG = REPO_ROOT / "docs/D0.project-management/artifact-flow.drawio.svg"
+FLOW_SVG = REPO_ROOT / "modes/large/artifact-flow.drawio.svg"
 SKILLS_DIR = REPO_ROOT / ".claude/skills"
 CLAUDE_MD = REPO_ROOT / "CLAUDE.md"
 DEFAULT_OUTPUT = REPO_ROOT / "docs/D0.project-management/artifact-list.csv"
@@ -422,6 +422,7 @@ def build_artifact_list(flow: Flow, skills: list[Skill], abbreviations: list[tup
 
 
 def write_csv(path: Path, rows: list[Row]) -> None:
+    path.parent.mkdir(parents=True, exist_ok=True)
     with path.open("w", encoding="utf-8-sig", newline="") as f:
         writer = csv.writer(f, lineterminator="\n")
         writer.writerow(HEADER)

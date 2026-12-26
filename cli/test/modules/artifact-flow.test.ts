@@ -87,7 +87,7 @@ describe('成果物フローの読み取り', () => {
 
 describe('成果物一覧の生成(scripts/generate-artifact-list.py)と同じ読み方', { skip: PYTHON === undefined ? 'Python が無い' : false }, () => {
   test('実際の成果物フローを、同じ箱・同じ並びで読む', () => {
-    const svgPath = path.join(PACKAGE_ROOT, 'docs', 'D0.project-management', 'artifact-flow.drawio.svg');
+    const svgPath = path.join(PACKAGE_ROOT, 'modes', 'large', 'artifact-flow.drawio.svg');
     const boxes = readFlowInCli(fs.readFileSync(svgPath, 'utf8'));
     assert.ok(boxes.length > 0);
     assert.deepEqual(boxes, readFlowInPython(svgPath));

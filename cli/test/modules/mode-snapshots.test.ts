@@ -74,7 +74,7 @@ describe('スナップショットの作り方', () => {
   });
 
   test('合成に失敗したら、何も書き直さない', () => {
-    const broken = makeFixturePackage({ 'module/poc/claude/skills/skill-a/SKILL.md.patch': '<!-- karura:append "## 無い章" -->\n足す\n' });
+    const broken = makeFixturePackage({ 'modes/poc/claude/skills/skill-a/SKILL.md.patch': '<!-- karura:append "## 無い章" -->\n足す\n' });
     const snapshotsDir = makeTempDir();
     fs.mkdirSync(path.join(snapshotsDir, 'poc'));
     fs.writeFileSync(path.join(snapshotsDir, 'poc', HASHES_FILE), '前のスナップショット\n');

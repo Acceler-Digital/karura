@@ -171,5 +171,5 @@ CLIの終了コードと、標準エラー出力の1行目から失敗の種類�
 | 未導入 | `Error: KARURA is not installed in` | 処理1で`.karura/manifest.json`が見つからなかったなら、モードの変更ではなく、導入になること。別のターミナルで`karura init --mode <モードID>`を実行するよう示す。選べるモードは`karura --help`の「Modes」で確かめられる |
 | 導入したときとバージョンが違う | `Error: This project was installed with KARURA` | 表示の2行目にある、導入したバージョンを入れ直すコマンドを示す |
 | 設定ファイルが壊れている | `Error: .karura/manifest.json is broken`・`Error: .claude/settings.json is broken` | 表示の2行目の直し方を伝える。台帳(`manifest.json`)が壊れているときは、どのモードで導入したかを利用者に尋ね、別のターミナルで`karura init --mode <モードID>`を実行して入れ直すよう示す。`settings.json`は、JSONのどこが壊れているかを示し、利用者に頼まれたら直してよい(遵守すべき重要ルール2) |
-| KARURAのパッケージの不備 | `Error: Could not build the files to install`・`Error: Cannot read module/modes.json`・`Error: module/modes.json is broken`で始まる表示 | 利用者の環境ではなく、KARURAのパッケージの不備であること。CLIの表示をそのまま示し、KARURAの開発元(https://github.com/Acceler-Digital/karura/issues)に知らせるよう案内する |
+| KARURAのパッケージの不備 | `Error: Could not build the files to install`・`Error: Cannot read modes/modes.json`・`Error: modes/modes.json is broken`で始まる表示 | 利用者の環境ではなく、KARURAのパッケージの不備であること。CLIの表示をそのまま示し、KARURAの開発元(https://github.com/Acceler-Digital/karura/issues)に知らせるよう案内する |
 | そのほか | — | CLIの表示をそのまま示し、2行目以降にある次にすることを伝える |

@@ -1,4 +1,4 @@
-// パッケージに同梱したベースとモード別の部品(module/)から、導入先に書くファイルを合成する(仕様書 §5)。
+// パッケージに同梱したベースとモード別の部品(modes/)から、導入先に書くファイルを合成する(仕様書 §5)。
 // 合成は決定論的で、同じパッケージのバージョンと同じモードからは、常にバイト単位で同じファイルができる
 import fs from 'node:fs';
 import path from 'node:path';
@@ -6,11 +6,14 @@ import { KaruraError, messageOf } from '../errors.ts';
 import { compareCodePoints, listFilesUnder } from '../file-paths.ts';
 import { ArtifactFlowError, readArtifactFlowBoxes, type ArtifactFlowBox } from './artifact-flow.ts';
 import { readFrontmatterList } from './frontmatter.ts';
-import { MODES_FILE, MODULE_DIR, loadModes, type ModeList } from './mode-list.ts';
+import { MODES_FILE, MODES_DIR, loadModes, type ModeList } from './mode-list.ts';
 import { PACKAGE_ROOT, readPackageJson } from './package-info.ts';
 import { applyPatch } from './patch.ts';
 
-const ARTIFACT_FLOW_FILE = 'docs/D0.project-management/artifact-flow.drawio.svg';
+// 成果物フロー。マスターは、どのモードのものも modes/<モード ID>/ の直下に置く。
+// docs/ は導入先のプロジェクトの成果物を置く場所なので、使うモードのものだけを、導入先の docs/ に書く
+const ARTIFACT_FLOW_FILE = 'artifact-flow.drawio.svg';
+const ARTIFACT_FLOW_TARGET = `docs/D0.project-management/${ARTIFACT_FLOW_FILE}`;
 const SKILLS_DIR = '.claude/skills/';
 const PATCH_EXTENSION = '.patch';
 // 部品では、導入先の .claude/ を claude/ と書く。Claude Code が部品のスキルを本物として読み込まないようにするため
@@ -88,23 +91,6 @@ function readComposedFile(packageRoot: string, relativePath: string, outputPath 
   };
 }
 
-/**
- * ベースのファイル(package.json の files のうち、cli/ と module/ を除くすべて)を、パスの辞書順で並べる。
- * files にはパスをそのまま書く前提で、ワイルドカードは解釈しない
- */
-export function listBaseFiles(packageRoot = PACKAGE_ROOT): string[] {
-  const entries = readPackageJson(packageRoot).files.filter(
-    (entry) => !entry.startsWith('cli/') && entry !== MODULE_DIR && !entry.startsWith(`${MODULE_DIR}/`),
-  );
-  const files: string[] = [];
-  for (const entry of entries) {
-    const absolutePath = path.join(packageRoot, entry);
-    if (fs.statSync(absolutePath).isDirectory()) files.push(...listFilesUnder(absolutePath).files.map((file) => `${entry}/${file}`));
-    else files.push(entry);
-  }
-  return files.sort(compareCodePoints);
-}
-
 interface Part {
   /** 部品のファイルのパス(パッケージ直下から。表示に使う) */
   source: string;
@@ -112,9 +98,29 @@ interface Part {
   target: string;
 }
 
+/**
+ * ベースのファイル(package.json の files のうち cli/ と modes/ を除くすべてと、ベースのモードの成果物フロー)を、
+ * 導入先のパスの辞書順で並べる。files にはパスをそのまま書く前提で、ワイルドカードは解釈しない
+ */
+export function listBaseFiles(packageRoot = PACKAGE_ROOT): Part[] {
+  const entries = readPackageJson(packageRoot).files.filter(
+    (entry) => !entry.startsWith('cli/') && entry !== MODES_DIR && !entry.startsWith(`${MODES_DIR}/`),
+  );
+  const files: string[] = [];
+  for (const entry of entries) {
+    const absolutePath = path.join(packageRoot, entry);
+    if (fs.statSync(absolutePath).isDirectory()) files.push(...listFilesUnder(absolutePath).files.map((file) => `${entry}/${file}`));
+    else files.push(entry);
+  }
+  const parts = files.map((file): Part => ({ source: file, target: file }));
+  const flowSource = `${MODES_DIR}/${loadModes(packageRoot).base}/${ARTIFACT_FLOW_FILE}`;
+  if (fs.existsSync(path.join(packageRoot, flowSource))) parts.push({ source: flowSource, target: ARTIFACT_FLOW_TARGET });
+  return parts.sort((a, b) => compareCodePoints(a.target, b.target));
+}
+
 /** ベースのファイルを読む */
 function readBaseFiles(packageRoot = PACKAGE_ROOT): BaseFiles {
-  return { files: new Map(listBaseFiles(packageRoot).map((file) => [file, readComposedFile(packageRoot, file)])) };
+  return { files: new Map(listBaseFiles(packageRoot).map(({ source, target }) => [target, readComposedFile(packageRoot, source, target)])) };
 }
 
 // 成果物フローの箱を読む。読めなければ、その理由を返す
@@ -147,17 +153,21 @@ export function composeMode(mode: string, packageRoot = PACKAGE_ROOT, base?: Bas
     throw new ComposeError(mode, [{ source: MODES_FILE, message }]);
   }
   const baseMode = modeList.base;
-  const partsDir = `${MODULE_DIR}/${mode}`;
-  const partsDirExists = (id: string) => fs.statSync(path.join(packageRoot, MODULE_DIR, id), { throwIfNoEntry: false })?.isDirectory();
+  const partsDir = `${MODES_DIR}/${mode}`;
+  const partsDirExists = (id: string) => fs.statSync(path.join(packageRoot, MODES_DIR, id), { throwIfNoEntry: false })?.isDirectory();
   if (!modeList.modes.some(({ id }) => id === mode)) fail(MODES_FILE, `The ${mode} mode is not in the list`);
-  if (partsDirExists(baseMode)) fail(`${MODULE_DIR}/${baseMode}/`, `The base mode (${baseMode}) cannot have parts`);
+  if (partsDirExists(baseMode)) {
+    for (const file of listFilesUnder(path.join(packageRoot, MODES_DIR, baseMode)).files) {
+      if (file !== ARTIFACT_FLOW_FILE) fail(`${MODES_DIR}/${baseMode}/${file}`, `The base mode (${baseMode}) cannot have parts other than the artifact flow`);
+    }
+  }
   stopIfFailed();
 
   // 2. ベースのファイルを読む
   const baseFiles = base ?? readBaseFiles(packageRoot);
   const files = new Map(baseFiles.files);
 
-  // 3. 部品を読み、パスの先頭の claude/ を .claude/ に読み替える。部品のフォルダが無いモードは、ベースと同じ
+  // 3. 部品を読み、成果物フローは docs/ のパスに、パスの先頭の claude/ は .claude/ に読み替える。部品のフォルダが無いモードは、ベースと同じ
   const replacements = new Map<string, Part>();
   const patches = new Map<string, Part>();
   if (mode !== baseMode && partsDirExists(mode)) {
@@ -172,20 +182,26 @@ export function composeMode(mode: string, packageRoot = PACKAGE_ROOT, base?: Bas
         fail(source, 'Parts cannot contain a file named CLAUDE.md. To change CLAUDE.md, use CLAUDE.md.patch');
         continue;
       }
-      const target = file.startsWith(PART_CLAUDE_DIR) ? `.claude/${file.slice(PART_CLAUDE_DIR.length)}` : file;
+      if (file === ARTIFACT_FLOW_TARGET) {
+        fail(source, `The artifact flow must be at ${partsDir}/${ARTIFACT_FLOW_FILE}`);
+        continue;
+      }
+      let target = file;
+      if (file === ARTIFACT_FLOW_FILE) target = ARTIFACT_FLOW_TARGET;
+      else if (file.startsWith(PART_CLAUDE_DIR)) target = `.claude/${file.slice(PART_CLAUDE_DIR.length)}`;
       if (target.endsWith(PATCH_EXTENSION)) patches.set(target.slice(0, -PATCH_EXTENSION.length), { source, target });
       else replacements.set(target, { source, target });
     }
   }
 
   // 4. そのモードの成果物フローから、使うスキルを決める(仕様書 §5.10)
-  const flowPart = replacements.get(ARTIFACT_FLOW_FILE);
-  const flowSource = flowPart?.source ?? ARTIFACT_FLOW_FILE;
-  const baseFlowFile = baseFiles.files.get(ARTIFACT_FLOW_FILE);
+  const flowPart = replacements.get(ARTIFACT_FLOW_TARGET);
+  const flowSource = flowPart?.source ?? `${MODES_DIR}/${baseMode}/${ARTIFACT_FLOW_FILE}`;
+  const baseFlowFile = baseFiles.files.get(ARTIFACT_FLOW_TARGET);
   let flow: FlowReading | undefined;
   if (flowPart) flow = readFlow(fs.readFileSync(path.join(packageRoot, flowPart.source)));
   else if (baseFlowFile) flow = baseFiles.flow ??= readFlow(baseFlowFile.content);
-  if (flow === undefined) fail(ARTIFACT_FLOW_FILE, 'The artifact flow was not found');
+  if (flow === undefined) fail(flowSource, 'The artifact flow was not found');
   else if ('error' in flow) fail(flowSource, `Cannot read the artifact flow: ${flow.error.message}`);
   // 成果物フローを読めなければ、使うスキルを決められないので、ここで止める
   if (flow === undefined || 'error' in flow) throw new ComposeError(mode, failures);

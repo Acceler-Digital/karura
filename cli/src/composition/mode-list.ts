@@ -1,16 +1,16 @@
-// パッケージの module/modes.json(モードの一覧)を読む(仕様書 §5.2)
+// パッケージの modes/modes.json(モードの一覧)を読む(仕様書 §5.2)
 import fs from 'node:fs';
 import path from 'node:path';
 import { KaruraError, messageOf } from '../errors.ts';
 import { isPlainObject } from '../text.ts';
 import { PACKAGE_ROOT } from './package-info.ts';
 
-/** モード別の部品(module/<モード ID>/)と、モードの一覧を置くフォルダ */
-export const MODULE_DIR = 'module';
-export const MODES_FILE = `${MODULE_DIR}/modes.json`;
+/** モードごとの成果物フローと部品(modes/<モード ID>/)と、モードの一覧を置くフォルダ */
+export const MODES_DIR = 'modes';
+export const MODES_FILE = `${MODES_DIR}/modes.json`;
 const MODE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
-/** モードの定義(module/modes.json の modes[] の 1 つ) */
+/** モードの定義(modes/modes.json の modes[] の 1 つ) */
 export interface ModeDefinition {
   id: string;
   label: string;
@@ -18,7 +18,7 @@ export interface ModeDefinition {
   notice: string;
 }
 
-/** モードの一覧(module/modes.json) */
+/** モードの一覧(modes/modes.json) */
 export interface ModeList {
   base: string;
   default: string;
@@ -54,7 +54,7 @@ function findModeListProblems(value: unknown): string[] {
   return problems;
 }
 
-/** module/modes.json を読む。誤りがあれば KaruraError を投げる */
+/** modes/modes.json を読む。誤りがあれば KaruraError を投げる */
 export function loadModes(packageRoot = PACKAGE_ROOT): ModeList {
   const cached = modeListCache.get(packageRoot);
   if (cached) return cached;
