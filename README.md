@@ -7,7 +7,7 @@
 [![Release](https://img.shields.io/github/v/release/Acceler-Digital/karura?include_prereleases&label=release&style=flat-square)](https://github.com/Acceler-Digital/karura/releases)
 [![npm](https://img.shields.io/npm/v/@acceler-digital/karura?style=flat-square)](https://www.npmjs.com/package/@acceler-digital/karura)
 
-[![成果物フロー](https://img.shields.io/badge/🗺_成果物フロー-181717?style=for-the-badge)](docs/D0.project-management/artifact-flow.md)
+[![成果物フロー](https://img.shields.io/badge/🗺_成果物フロー-181717?style=for-the-badge)](modes/large/artifact-flow.md)
 [![ハンドブック](https://img.shields.io/badge/📚_ハンドブック-181717?style=for-the-badge)](handbook/README.md)
 [![corporate](https://img.shields.io/badge/🌐_corporate-acceler--digital.com-181717?style=for-the-badge)](https://www.acceler-digital.com/)
 </div>
@@ -40,14 +40,14 @@ KARURAは、Acceler DigitalのAI駆動開発の知見を体系化した、エン
 | **スキル定義** | [.claude/skills/](.claude/skills/) | Claudeが各成果物を生成・更新するための振る舞いルール。スラッシュコマンド`/<スキル名>`で呼び出し。 |
 | **成果物テンプレート** | [.claude/skills/](.claude/skills/) 配下の各スキルの`template.md` | 成果物の骨組み(章構成・書き方ヒント)。AIが読み込んで記入するフォーマット。 |
 | **プロジェクト共通規約** | [CLAUDE.md](CLAUDE.md) | プレースホルダ・ID表記・文体などの横断規約。Claude Codeが常に読み込み、各スキルの生成・更新時に適用。 |
-| **成果物フロー** | [docs/D0.project-management/artifact-flow.md](docs/D0.project-management/artifact-flow.md) | 全成果物のinput/outputの依存関係・生成順の定義 |
+| **成果物フロー** | [modes/large/artifact-flow.md](modes/large/artifact-flow.md) | 全成果物のinput/outputの依存関係・生成順の定義。モードごとに`modes/<モードID>/`に置き、導入すると、選んだモードのものが`docs/D0.project-management/`に入る |
 | **表記規約フック** | [.claude/hooks/lint-text-style.py](.claude/hooks/lint-text-style.py) | Markdownの作成・編集直後に、和欧間スペースの自動修正やリンク切れの検出を行うClaude Codeのフック |
 | **補助スクリプト** | [scripts/](scripts/) | 成果物に残った要確認マーカー・プレースホルダの集計(`check-markers.sh`)、成果物フローとスキルからの成果物一覧CSVの生成(`generate-artifact-list.py`) |
 | **karuraコマンド** | [cli/](cli/) | 上記一式を自分のプロジェクトに導入するCLI。`npm install -g @acceler-digital/karura`でインストールし、`karura init`で導入する。導入後は`karura mode`でモードを切り替えられる。 |
  
 ## 成果物フロー
 
-KARURAにおいて、中核となる考え方が[成果物フロー](docs/D0.project-management/artifact-flow.drawio.svg)です。各成果物が何をインプットとし、何をアウトプットするのか、成果物同士の依存関係を定義したものであり、KARURAにおけるAIの挙動の根底になります。
+KARURAにおいて、中核となる考え方が[成果物フロー](modes/large/artifact-flow.drawio.svg)です。各成果物が何をインプットとし、何をアウトプットするのか、成果物同士の依存関係を定義したものであり、KARURAにおけるAIの挙動の根底になります。
 
 各成果物はD0~D11のフェーズに分かれており、フェーズ単位の簡略版の全体像は以下の通りです。
 
@@ -132,9 +132,9 @@ KARURA本体を改変・コントリビュートする場合は、本リポジ�
 /d1-business-requirement-document
 ```
  
-以降は[成果物フロー](docs/D0.project-management/artifact-flow.md)に沿って、各成果物のスラッシュコマンド(`/d1-actor-list`、`/d2-function-list`など)を順に実行していきます。上流の成果物を入力として下流の成果物が生成されるため、生成順はフローに従ってください。
+以降は、導入された成果物フロー(`docs/D0.project-management/artifact-flow.md`)に沿って、各成果物のスラッシュコマンド(`/d1-actor-list`、`/d2-function-list`など)を順に実行していきます。上流の成果物を入力として下流の成果物が生成されるため、生成順はフローに従ってください。
  
-生成された成果物は`docs/<フェーズ>/`配下(例: `docs/D1.business-requirements/`)に配置していく運用を想定しています。本リポジトリの`docs/`には成果物フローのみを置いています(生成物の実例は [成果物サンプル](#成果物サンプル) を参照)。
+生成された成果物は`docs/<フェーズ>/`配下(例: `docs/D1.business-requirements/`)に配置していく運用を想定しています。`docs/`は導入先のプロジェクトの成果物を置く場所なので、本リポジトリには置いていません(生成物の実例は [成果物サンプル](#成果物サンプル) を参照)。
 
 ## モードを変える
 
@@ -196,7 +196,7 @@ python3 scripts/generate-artifact-list.py
 
 | 列 | 情報源 |
 | --- | --- |
-| フェーズ・成果物名・上流成果物 | [成果物フロー図](docs/D0.project-management/artifact-flow.drawio.svg) |
+| フェーズ・成果物名・上流成果物 | [成果物フロー図](modes/large/artifact-flow.drawio.svg)(大規模) |
 | スキル名 | 各スキルの`SKILL.md`のフロントマター`artifacts-ja`(フロー図の成果物名と同じ名前を書く) |
 | 出力パス | 各スキルの`SKILL.md`の「outputする成果物」の表 |
 | 成果物略号 | [CLAUDE.md](CLAUDE.md) §7の成果物略号の表 |
@@ -225,10 +225,9 @@ python3 scripts/generate-artifact-list.py
 │   └── settings.json              # Claude Code 設定(表記規約フックの登録)
 ├── .github/workflows/             # karura コマンドのテストと npm 公開
 ├── cli/                           # karura コマンドの実装とテスト
-├── docs/
-│   └── D0.project-management/     # 成果物フロー
 ├── handbook/                      # KARURA の設計思想・方法論の解説
-├── module/                        # モードの一覧(modes.json)とモード別の部品
+├── modes/                         # モードの一覧(modes.json)と、モードごとの成果物フロー・部品
+│   └── large/                     # 大規模の成果物フロー
 ├── scripts/
 │   ├── check-markers.sh           # 未確定マーカー集計
 │   └── generate-artifact-list.py  # 成果物一覧CSVの生成

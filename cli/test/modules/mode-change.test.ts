@@ -25,7 +25,7 @@ const BACKUP = `.karura/backup/${STAMP}`;
 const KEEP: ModeChangeAnswers = { conflicts: 'keep', moveUnusedArtifacts: false };
 const OVERWRITE: ModeChangeAnswers = { conflicts: 'overwrite', moveUnusedArtifacts: false };
 // PoC で CLAUDE.md の中身が変わるパッケージを作るための部品
-const POC_CLAUDE_MD_PATCH = { 'module/poc/CLAUDE.md.patch': '<!-- karura:append "# 規約" -->\nPoC では簡単に書く\n' };
+const POC_CLAUDE_MD_PATCH = { 'modes/poc/CLAUDE.md.patch': '<!-- karura:append "# 規約" -->\nPoC では簡単に書く\n' };
 
 /**
  * packageRoot のパッケージを mode で導入したプロジェクトを作る。
@@ -194,7 +194,7 @@ describe('適用(仕様書 §7.9)', () => {
   test('取り込んで消した *.karura.* の元のファイルは、以後、Karura の版が変われば修正したファイルとして確認する(仕様書 §7.4)', () => {
     // 部品を持たない(large と同じ中身の)モード mid を足したパッケージ。PoC だけ CLAUDE.md が違う
     const modes = { ...MODES, modes: [...MODES.modes, { id: 'mid', label: 'Mid', description: 'For tests.', notice: 'Mid notice.' }] };
-    const threeModes = makeFixturePackage({ ...POC_CLAUDE_MD_PATCH, 'module/modes.json': JSON.stringify(modes) });
+    const threeModes = makeFixturePackage({ ...POC_CLAUDE_MD_PATCH, 'modes/modes.json': JSON.stringify(modes) });
     const dir = install(threeModes, 'large', { 'CLAUDE.md': '# 自分の規約\n' });
     fs.rmSync(path.join(dir, 'CLAUDE.karura.md'));
     // mid の CLAUDE.md は large と同じなので、ケース 7 と同じく確認する。「残す」なら、取り込んだとみなし、元のパスを台帳に記録する
@@ -286,7 +286,7 @@ describe('成果物の判定(仕様書 §7.5)', () => {
   test('1 つのスキルの成果物が成果物フローに 2 つあっても、スキルの成果物として 1 つにまとめる', () => {
     const twoBoxPackage = makeFixturePackage({
       '.claude/skills/skill-d/SKILL.md': makeSkillMd({ artifacts: ['成果物D', '成果物E'], outputs: ['docs/d.md'] }),
-      'module/poc/docs/D0.project-management/artifact-flow.drawio.svg': makeFlowSvg(['成果物A', '成果物C', '成果物D', '成果物E']),
+      'modes/poc/artifact-flow.drawio.svg': makeFlowSvg(['成果物A', '成果物C', '成果物D', '成果物E']),
     });
     const missingOfSkillD = (dir: string) => plan(twoBoxPackage, dir).artifacts.missing.filter(({ skill }) => skill === 'skill-d');
     assert.deepEqual(missingOfSkillD(install(twoBoxPackage, 'large', { 'docs/d.md': '# D\n' })), [], 'ファイルがあれば、まだ無いとしない');

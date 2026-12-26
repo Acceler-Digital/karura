@@ -28,7 +28,8 @@ import {
 } from '../helpers.ts';
 
 // 既定のモードで導入先に書くファイルのパス
-const FILES_TO_COPY = composeFiles(loadModes().default).map((file) => file.path);
+const COMPOSED_FILES = composeFiles(loadModes().default);
+const FILES_TO_COPY = COMPOSED_FILES.map((file) => file.path);
 const KARURA_SETTINGS = readJson(PACKAGE_ROOT, SETTINGS_FILE);
 const IMPORTANT_TEXT = '大事なファイル\n';
 
@@ -50,6 +51,7 @@ describe('導入', () => {
       '.claude/skills/d1-business-requirement-document/SKILL.md',
       'scripts/check-markers.sh',
       'docs/D0.project-management/artifact-flow.md',
+      'docs/D0.project-management/artifact-flow.drawio.svg',
     ]) {
       assert.ok(FILES_TO_COPY.includes(expected), expected);
     }
@@ -63,9 +65,9 @@ describe('導入', () => {
     const manifest = readJson(dir, MANIFEST_FILE);
     assert.equal(manifest.karuraVersion, VERSION);
     assert.deepEqual(Object.keys(manifest.files), FILES_TO_COPY);
-    for (const file of FILES_TO_COPY) {
-      assert.ok(isKaruraFile(dir, file), file);
-      assert.equal(manifest.files[file], sha256(readFile(dir, file)), file);
+    for (const { path: file, content } of COMPOSED_FILES) {
+      assert.ok(readFile(dir, file).equals(content), file);
+      assert.equal(manifest.files[file], sha256(content), file);
     }
     if (process.platform !== 'win32') {
       assert.ok(fs.statSync(path.join(dir, 'scripts/check-markers.sh')).mode & 0o100);

@@ -18,12 +18,16 @@ export function relativePathInside(baseDir: string, targetPath: string): string 
   return isOutside ? null : relativePath;
 }
 
-/** フォルダ配下のファイルとフォルダを、フォルダからの相対パス(区切りは /)で、パスの辞書順に並べる。シンボリックリンクは含めない */
+/**
+ * フォルダ配下のファイルとフォルダを、フォルダからの相対パス(区切りは /)で、パスの辞書順に並べる。シンボリックリンクは含めない。
+ * macOS の Finder が作る .DS_Store も含めない。npm のパッケージには入らないので、リポジトリで直接動かしたときも同じ結果にするため
+ */
 export function listFilesUnder(dir: string): { files: string[]; dirs: string[] } {
   const files: string[] = [];
   const dirs: string[] = [];
   for (const entry of fs.readdirSync(dir, { recursive: true, withFileTypes: true })) {
     const relativePath = toPosixPath(path.relative(dir, path.join(entry.parentPath, entry.name)));
+    if (entry.name === '.DS_Store') continue;
     if (entry.isFile()) files.push(relativePath);
     else if (entry.isDirectory()) dirs.push(relativePath);
   }
