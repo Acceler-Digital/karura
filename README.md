@@ -161,7 +161,7 @@ karura mode medium
 - **Claude Codeから相談できます。** `/karura-mode`を実行すると、モードを変えると何が起きるかを説明し、ターミナルで実行するコマンドを示します。スキル自身はモードを変えません。
 
 > [!NOTE]
-> 現時点では、どのモードでも導入されるファイルは同じです。モードごとの内容は今後追加します。
+> 中小規模(`medium`)では、成果物を絞った成果物フローと、それに対応するスキルだけが導入されます。スキルの内容はまだ大規模と同じです。PoC(`poc`)で導入されるファイルは、現時点では大規模と同じです。
 
 ## 本リポジトリに含まれないもの
 
@@ -227,7 +227,8 @@ python3 scripts/generate-artifact-list.py
 ├── cli/                           # karura コマンドの実装とテスト
 ├── handbook/                      # KARURA の設計思想・方法論の解説
 ├── modes/                         # モードの一覧(modes.json)と、モードごとの成果物フロー・部品
-│   └── large/                     # 大規模の成果物フロー
+│   ├── large/                     # 大規模の成果物フロー
+│   └── medium/                    # 中小規模の成果物フロー
 ├── scripts/
 │   ├── check-markers.sh           # 未確定マーカー集計
 │   └── generate-artifact-list.py  # 成果物一覧CSVの生成
