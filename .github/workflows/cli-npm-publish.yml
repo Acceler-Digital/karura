@@ -32,6 +32,8 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: 26
+          # 指定しないと、GitHub が用意した、脆弱性の修正前の版で動くことがある
+          check-latest: true
           registry-url: https://registry.npmjs.org
 
       - name: タグが package.json のバージョンと一致するか確かめる
