@@ -93,13 +93,11 @@ describe('成果物フローの置き場所', () => {
   const FLOW_IN_PROJECT = 'docs/D0.project-management/artifact-flow.drawio.svg';
 
   test('どのモードも、modes/<モード ID>/ の成果物フローを、導入先の docs/ に書く', () => {
-    const root = makeFixturePackage({ 'modes/large/artifact-flow.md': '# 大規模\n', 'modes/poc/artifact-flow.md': '# PoC\n' });
+    const root = makeFixturePackage();
     for (const mode of ['large', 'poc']) {
       assert.equal(textOf(root, mode, FLOW_IN_PROJECT), fs.readFileSync(path.join(root, 'modes', mode, 'artifact-flow.drawio.svg'), 'utf8'));
       assert.ok(!pathsOf(root, mode).includes('artifact-flow.drawio.svg'), '導入先の直下には書かない');
     }
-    assert.equal(textOf(root, 'large', 'docs/D0.project-management/artifact-flow.md'), '# 大規模\n');
-    assert.equal(textOf(root, 'poc', 'docs/D0.project-management/artifact-flow.md'), '# PoC\n');
   });
 
   test('modes/<モード ID>/docs/ に置くと、置き場所を示して失敗する', () => {

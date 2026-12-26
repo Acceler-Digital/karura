@@ -50,7 +50,6 @@ describe('導入', () => {
       SETTINGS_FILE,
       '.claude/skills/d1-business-requirement-document/SKILL.md',
       'scripts/check-markers.sh',
-      'docs/D0.project-management/artifact-flow.md',
       'docs/D0.project-management/artifact-flow.drawio.svg',
     ]) {
       assert.ok(FILES_TO_COPY.includes(expected), expected);

@@ -13,10 +13,7 @@ import { applyPatch } from './patch.ts';
 // 成果物フロー。マスターは、どのモードのものも modes/<モード ID>/ の直下に置く。
 // docs/ は導入先のプロジェクトの成果物を置く場所なので、使うモードのものだけを、導入先の docs/ に書く
 const ARTIFACT_FLOW_FILE = 'artifact-flow.drawio.svg';
-const ARTIFACT_FLOW_TARGETS: ReadonlyMap<string, string> = new Map(
-  [ARTIFACT_FLOW_FILE, 'artifact-flow.md'].map((file) => [file, `docs/D0.project-management/${file}`]),
-);
-const ARTIFACT_FLOW_TARGET = ARTIFACT_FLOW_TARGETS.get(ARTIFACT_FLOW_FILE)!;
+const ARTIFACT_FLOW_TARGET = `docs/D0.project-management/${ARTIFACT_FLOW_FILE}`;
 const SKILLS_DIR = '.claude/skills/';
 const PATCH_EXTENSION = '.patch';
 // 部品では、導入先の .claude/ を claude/ と書く。Claude Code が部品のスキルを本物として読み込まないようにするため
@@ -115,11 +112,10 @@ export function listBaseFiles(packageRoot = PACKAGE_ROOT): Part[] {
     if (fs.statSync(absolutePath).isDirectory()) files.push(...listFilesUnder(absolutePath).files.map((file) => `${entry}/${file}`));
     else files.push(entry);
   }
-  const flowDir = `${MODES_DIR}/${loadModes(packageRoot).base}`;
-  const flowParts = [...ARTIFACT_FLOW_TARGETS]
-    .map(([file, target]): Part => ({ source: `${flowDir}/${file}`, target }))
-    .filter(({ source }) => fs.existsSync(path.join(packageRoot, source)));
-  return [...files.map((file): Part => ({ source: file, target: file })), ...flowParts].sort((a, b) => compareCodePoints(a.target, b.target));
+  const parts = files.map((file): Part => ({ source: file, target: file }));
+  const flowSource = `${MODES_DIR}/${loadModes(packageRoot).base}/${ARTIFACT_FLOW_FILE}`;
+  if (fs.existsSync(path.join(packageRoot, flowSource))) parts.push({ source: flowSource, target: ARTIFACT_FLOW_TARGET });
+  return parts.sort((a, b) => compareCodePoints(a.target, b.target));
 }
 
 /** ベースのファイルを読む */
@@ -162,7 +158,7 @@ export function composeMode(mode: string, packageRoot = PACKAGE_ROOT, base?: Bas
   if (!modeList.modes.some(({ id }) => id === mode)) fail(MODES_FILE, `The ${mode} mode is not in the list`);
   if (partsDirExists(baseMode)) {
     for (const file of listFilesUnder(path.join(packageRoot, MODES_DIR, baseMode)).files) {
-      if (!ARTIFACT_FLOW_TARGETS.has(file)) fail(`${MODES_DIR}/${baseMode}/${file}`, `The base mode (${baseMode}) cannot have parts other than the artifact flow`);
+      if (file !== ARTIFACT_FLOW_FILE) fail(`${MODES_DIR}/${baseMode}/${file}`, `The base mode (${baseMode}) cannot have parts other than the artifact flow`);
     }
   }
   stopIfFailed();
@@ -186,12 +182,13 @@ export function composeMode(mode: string, packageRoot = PACKAGE_ROOT, base?: Bas
         fail(source, 'Parts cannot contain a file named CLAUDE.md. To change CLAUDE.md, use CLAUDE.md.patch');
         continue;
       }
-      const flowFile = [...ARTIFACT_FLOW_TARGETS].find(([, flowTarget]) => flowTarget === file)?.[0];
-      if (flowFile !== undefined) {
-        fail(source, `The artifact flow must be at ${partsDir}/${flowFile}`);
+      if (file === ARTIFACT_FLOW_TARGET) {
+        fail(source, `The artifact flow must be at ${partsDir}/${ARTIFACT_FLOW_FILE}`);
         continue;
       }
-      const target = ARTIFACT_FLOW_TARGETS.get(file) ?? (file.startsWith(PART_CLAUDE_DIR) ? `.claude/${file.slice(PART_CLAUDE_DIR.length)}` : file);
+      let target = file;
+      if (file === ARTIFACT_FLOW_FILE) target = ARTIFACT_FLOW_TARGET;
+      else if (file.startsWith(PART_CLAUDE_DIR)) target = `.claude/${file.slice(PART_CLAUDE_DIR.length)}`;
       if (target.endsWith(PATCH_EXTENSION)) patches.set(target.slice(0, -PATCH_EXTENSION.length), { source, target });
       else replacements.set(target, { source, target });
     }
