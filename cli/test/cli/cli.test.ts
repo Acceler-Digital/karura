@@ -1,10 +1,12 @@
-// karura コマンドの表示と、利用者とのやりとり(cli/src/bin/karura.ts)のテスト
+// karura コマンドの表示と、利用者とのやりとり(cli/src/bin/karura.ts・cli/src/commands/)のテスト
 import assert from 'node:assert/strict';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
-import { MANIFEST_FILE, VERSION } from '../src/lib/init.ts';
+import { VERSION } from '../../src/composition/package-info.ts';
+import { MANIFEST_FILE } from '../../src/target-project/manifest.ts';
 import {
+  CANCELED,
   OWN_CLAUDE_MD,
   TAGLINE,
   assertExitCode,
@@ -20,10 +22,11 @@ import {
   runKaruraWith,
   spawnKaruraInTerminal,
   writeFile,
-} from './helpers.ts';
+} from '../helpers.ts';
 
 const NEXT_STEP_TO_MERGE = /^ {7}CLAUDE\.karura\.md {2}-> {2}CLAUDE\.md$/m;
-const CANCELED = /Canceled\. Nothing was changed\./;
+// 初めて導入するときは、端末ならモードを尋ねる。モードの選択肢を確かめるテスト以外では、モードを指定して尋ねさせない
+const MODE_LARGE = ['--mode', 'large'];
 
 describe('導入後の表示', () => {
   test('導入すると次の手順を表示し、ファイル数は表示しない', () => {
@@ -62,7 +65,7 @@ describe('導入後の表示', () => {
 describe('ロゴ', () => {
   test('初めて導入するときだけ表示する', () => {
     const dir = makeTempDir();
-    const first = runKaruraInTerminal({}, 'init', dir);
+    const first = runKaruraInTerminal({}, 'init', dir, ...MODE_LARGE);
     assertExitCode(first, 0);
     assert.match(first.stdout, TAGLINE);
 
@@ -78,7 +81,7 @@ describe('ロゴ', () => {
     assert.doesNotMatch(afterEdit.stdout, TAGLINE);
 
     // 既存のファイルの扱いを選んで、初めて導入するとき
-    const withOwnFile = runKaruraInTerminal({ input: '1\n' }, 'init', makeProject({ 'CLAUDE.md': OWN_CLAUDE_MD }));
+    const withOwnFile = runKaruraInTerminal({ input: '1\n' }, 'init', makeProject({ 'CLAUDE.md': OWN_CLAUDE_MD }), ...MODE_LARGE);
     assertExitCode(withOwnFile, 0);
     assert.match(withOwnFile.stdout, TAGLINE);
   });
@@ -91,7 +94,7 @@ describe('ロゴ', () => {
 
     // 衝突して、キャンセルを選んだとき
     const dir = makeProject({ 'CLAUDE.md': OWN_CLAUDE_MD });
-    for (const args of [['init', dir], ['init', dir, '--dry-run']]) {
+    for (const args of [['init', dir, ...MODE_LARGE], ['init', dir, '--dry-run']]) {
       const conflicted = runKaruraInTerminal({ input: '3\n' }, ...args);
       assertExitCode(conflicted, 1);
       assert.doesNotMatch(conflicted.stdout, TAGLINE, args.join(' '));
@@ -103,7 +106,7 @@ describe('内容の違う既存のファイルがあると、どうするかを�
   // 内容の違う CLAUDE.md がある導入先で karura init を動かし、尋ねられたら input を答える
   const initAnswering = (input: string) => {
     const dir = makeProject({ 'CLAUDE.md': OWN_CLAUDE_MD });
-    return { dir, result: runKaruraInTerminal({ input }, 'init', dir) };
+    return { dir, result: runKaruraInTerminal({ input }, 'init', dir, ...MODE_LARGE) };
   };
 
   test('3 つの選択肢を示す', () => {
@@ -154,7 +157,7 @@ describe('内容の違う既存のファイルがあると、どうするかを�
 
   test('Esc を押すと、キャンセルする', async () => {
     const dir = makeProject({ 'CLAUDE.md': OWN_CLAUDE_MD });
-    const child = spawnKaruraInTerminal('init', dir);
+    const child = spawnKaruraInTerminal('init', dir, ...MODE_LARGE);
     let stdout = '';
     child.stdout.setEncoding('utf8').on('data', (chunk: string) => {
       const isFirstPrompt = !stdout.includes('Select an option') && chunk.includes('Select an option');
@@ -179,7 +182,7 @@ describe('内容の違う既存のファイルがあると、どうするかを�
 
   test('上書きしても解消できない衝突もあるときは、尋ねずに止める', () => {
     const dir = makeProject({ 'CLAUDE.md': OWN_CLAUDE_MD, '.claude/settings.json': '{ 壊れた JSON' });
-    const result = runKaruraInTerminal({ input: '1\n' }, 'init', dir);
+    const result = runKaruraInTerminal({ input: '1\n' }, 'init', dir, ...MODE_LARGE);
     assertExitCode(result, 1);
     assert.doesNotMatch(result.stdout, /How do you want to handle them\?/);
     assert.match(result.stderr, /settings\.json \(not valid JSON\)/);

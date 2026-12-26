@@ -1,6 +1,7 @@
-// karura init の冒頭に表示するロゴ(cli/src/lib/banner.ts)のテスト
+// karura init の冒頭に表示するロゴ(cli/src/terminal/banner.ts)のテスト
 import assert from 'node:assert/strict';
 import { describe, test } from 'node:test';
+import { VERSION } from '../../src/composition/package-info.ts';
 import {
   animationFrames,
   chooseLogo,
@@ -10,9 +11,8 @@ import {
   shouldAnimate,
   showBanner,
   type BannerStream,
-} from '../src/lib/banner.ts';
-import { VERSION } from '../src/lib/init.ts';
-import type { ColorMode } from '../src/lib/terminal.ts';
+} from '../../src/terminal/banner.ts';
+import type { ColorMode } from '../../src/terminal/decoration.ts';
 
 // write に渡された文字列を記録する、端末の代わり
 const fakeTerminal = (properties: Omit<BannerStream, 'write'>) => {

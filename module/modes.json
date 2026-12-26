@@ -1,0 +1,24 @@
+{
+  "base": "large",
+  "default": "large",
+  "modes": [
+    {
+      "id": "large",
+      "label": "Large-scale development",
+      "description": "For large enterprise development. Uses the full set of artifacts.",
+      "notice": "If you are moving from a smaller mode, we recommend recreating your artifacts in order, starting with the business requirements document (/d1-business-requirement-document)."
+    },
+    {
+      "id": "medium",
+      "label": "Small/medium-scale development",
+      "description": "For small and medium-scale development. Uses a reduced set of artifacts.",
+      "notice": "If you are moving from PoC, we recommend recreating your artifacts in order, starting with the business requirements document (/d1-business-requirement-document)."
+    },
+    {
+      "id": "poc",
+      "label": "PoC",
+      "description": "For proofs of concept (PoC). Uses the minimum set of artifacts needed to test an idea.",
+      "notice": "PoC uses only the minimum set of artifacts. Artifacts that you do not move stay in your project, but the PoC skills do not use them."
+    }
+  ]
+}
