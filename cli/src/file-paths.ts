@@ -24,6 +24,8 @@ export function listFilesUnder(dir: string): { files: string[]; dirs: string[] }
   const dirs: string[] = [];
   for (const entry of fs.readdirSync(dir, { recursive: true, withFileTypes: true })) {
     const relativePath = toPosixPath(path.relative(dir, path.join(entry.parentPath, entry.name)));
+    // 開発用の制御。Mac で npm test を動かすと、Finder が作った .DS_Store が混ざってテストが失敗するため、読み飛ばす。
+    // npm のパッケージには .DS_Store が入らないので、利用者の環境では働かない
     if (entry.name === '.DS_Store') continue;
     if (entry.isFile()) files.push(relativePath);
     else if (entry.isDirectory()) dirs.push(relativePath);
