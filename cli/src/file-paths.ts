@@ -18,10 +18,7 @@ export function relativePathInside(baseDir: string, targetPath: string): string 
   return isOutside ? null : relativePath;
 }
 
-/**
- * フォルダ配下のファイルとフォルダを、フォルダからの相対パス(区切りは /)で、パスの辞書順に並べる。シンボリックリンクは含めない。
- * macOS の Finder が作る .DS_Store も含めない。npm のパッケージには入らないので、リポジトリで直接動かしたときも同じ結果にするため
- */
+/** フォルダ配下のファイルとフォルダを、フォルダからの相対パス(区切りは /)で、パスの辞書順に並べる。シンボリックリンクは含めない */
 export function listFilesUnder(dir: string): { files: string[]; dirs: string[] } {
   const files: string[] = [];
   const dirs: string[] = [];
