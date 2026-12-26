@@ -18,7 +18,7 @@ jobs:
       matrix:
         os: [ubuntu-latest, windows-latest]
         # package.json の engines の下限と、最新の LTS
-        node: [22, 26]
+        node: [24, 26]
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -27,6 +27,9 @@ jobs:
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
         with:
           node-version: ${{ matrix.node }}
+          # 毎回、最新の修正版の Node.js を使う。
+          # 指定しないと、GitHub のマシンに最初から入っている Node.js が使われ、それが古くて脆弱性が残っていることがある
+          check-latest: true
       # 開発用の依存(TypeScript など)を、package-lock.json のとおりに入れる。インストール時のスクリプトは要らないので動かさない
       - run: npm ci --ignore-scripts
       - run: npm run typecheck

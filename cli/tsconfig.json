@@ -2,7 +2,7 @@
 // 公開するファイルのビルドは、これを引き継いだ tsconfig.build.json で行う
 {
   "compilerOptions": {
-    // package.json の engines の下限(Node 22)で動く書き方にする
+    // package.json の engines の下限(Node 24)で動く書き方にする
     "target": "es2023",
     "lib": ["es2023"],
     "module": "nodenext",
