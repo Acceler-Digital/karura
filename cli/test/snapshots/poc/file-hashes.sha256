@@ -1,7 +1,7 @@
 849cced4f651ca6a9273dbca1199e9a4dacfbe925891ad98a33b3f7a2293ad08  .claude/hooks/lint-text-style.py
 10ad786c4b21123fd1e5be56c574f7839ad55029f0f9044c6b04c47042d1aa48  .claude/settings.json
-f8b80fe160dcf614933ca57767283e0e56e289325db8099673fa3134633d76f6  .claude/skills/d0-create-artifact-skill/SKILL.md
-1678834a5ba17da41a10ec45f48a960336c81ff7532d3530a08b5d5e41358aac  .claude/skills/d0-create-artifact-skill/skill-writing-rules.md
+b94935ce5beb8583995915f132268b735ffcdac10b41a5a55f14ee453846d212  .claude/skills/d0-create-artifact-skill/SKILL.md
+c9d50a2e17d0f32a36f3023caa7ddb27935a0645dc019f292a9cb6d75ee526ec  .claude/skills/d0-create-artifact-skill/skill-writing-rules.md
 6af67b94d55ace7bfb8cd563907add9e98cef8a8e28c91a3c138c77bbc039f65  .claude/skills/d0-create-artifact-skill/template.md
 da173d3b8f7c78cd7acf59dbee61c6ae855f5804dc3a0ab0eaed20c7ecc38d78  .claude/skills/d1-use-case-list/SKILL.md
 cea3dd5d3aa4e894abf10f84bab746727bc44ae957c59859eccd9a39b7b79912  .claude/skills/d1-use-case-list/template.md
@@ -34,7 +34,7 @@ f7ead4476dfa118ff3eaa2cde311257992500e170ede8bcaa9c9e10f441c3286  .claude/skills
 eb26ae12ce8e00013f8e4756867dc6d4d0bf7d336fa949dd8f5dc06aad9b762a  .claude/skills/d9-test-perspectives/template.md
 9153e2e7563b0f5541d7630aa980db6bc7013c04ab762c6f817cd931bc56062b  .claude/skills/karura-mode/SKILL.md
 b76df159bc8836c2dc77e6e7c29805de74171c2b1909901fb0a98ddbc9684404  .gitattributes
-e8eeba34c0e8e0dd44b37fd894fb6b6609f135c9169407144129442576d6c517  CLAUDE.md
+b66409a8f4af93705be8349b16f6122a4f23a320abf11f7416f3d5ef724fc048  CLAUDE.md
 53d46aa6773115839731acc5a20f76180964cd53b6da76a4a99561c1eca7986e  docs/D0.project-management/artifact-flow.drawio.svg
 c82713c0bbd6d4a672a71d58f4bdadcd7de8a64b344c3e4c428252d70464e43b  scripts/check-markers.sh
 9ec457da3b4f7674b97cf55e9213a46b128e3dbbc31acc122540dda0022b8a6a  scripts/print-current-mode-file.py
