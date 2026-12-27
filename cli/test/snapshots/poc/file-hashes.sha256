@@ -11,7 +11,10 @@ cea3dd5d3aa4e894abf10f84bab746727bc44ae957c59859eccd9a39b7b79912  .claude/skills
 7c17a7763a3af9ac5c91b7c51adef92e7f1f0f7cf2ee56b3ffb94473061f1e05  .claude/skills/d2-function-list/template.md
 2ae6eef2550b9244e90f1e164ce2050e7ff7f02a3d6c7df8cd4118c66fcfb192  .claude/skills/d2-screen-flow-diagram/SKILL.md
 4bc6cf4d288aee920ff63111fc3603f1dd7aead3ae91d614d1e3153eb1eaf8f1  .claude/skills/d2-screen-flow-diagram/template.md
-ce0d74abbdfd2ca160aead911abd66fbb8bcc250863d0d9107803386388edb0b  .claude/skills/d2-screen-list/SKILL.md
+e838fe9a1ec9dacc02920930437e1d692839d88083c0ddfff4c612c02d6bd89c  .claude/skills/d2-screen-list/SKILL.md
+e1cdbe1620932b6e79f778184e5cfcdeb01c102df9b87f1618cd386fbd0509a1  .claude/skills/d2-screen-list/modes/large/input-artifacts.md
+f97ed18bcd824f7837b8d7d86e2c1ad0d3640510cb744b5582b2ad8d41641995  .claude/skills/d2-screen-list/modes/medium/input-artifacts.md
+a0294de294b57bfbed372348be9938a59ae2bda6e4af265ab111a07415513d09  .claude/skills/d2-screen-list/modes/poc/input-artifacts.md
 18600a6fc6f8faadfe6c5eae2cb635974f32127a356d7a82672e2725a6401b32  .claude/skills/d2-screen-list/template.md
 dd8b4d963153334b8cffc0a496381bdaf22904f599dc4a8472ad5ada4578a89b  .claude/skills/d3-c4-level2-container/SKILL.md
 58fe0bb39d7ba27adf1214e6a837b39820106cbf6ddd456f752ccbae6f622daa  .claude/skills/d3-c4-level2-container/find-unconnected-lines-and-boxes.py
@@ -32,3 +35,4 @@ b76df159bc8836c2dc77e6e7c29805de74171c2b1909901fb0a98ddbc9684404  .gitattributes
 e8eeba34c0e8e0dd44b37fd894fb6b6609f135c9169407144129442576d6c517  CLAUDE.md
 53d46aa6773115839731acc5a20f76180964cd53b6da76a4a99561c1eca7986e  docs/D0.project-management/artifact-flow.drawio.svg
 c82713c0bbd6d4a672a71d58f4bdadcd7de8a64b344c3e4c428252d70464e43b  scripts/check-markers.sh
+9ec457da3b4f7674b97cf55e9213a46b128e3dbbc31acc122540dda0022b8a6a  scripts/print-current-mode-file.py

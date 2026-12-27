@@ -36,6 +36,7 @@
     "modes",
     ".claude",
     "scripts/check-markers.sh",
+    "scripts/print-current-mode-file.py",
     "CLAUDE.md",
     ".gitattributes"
   ],
