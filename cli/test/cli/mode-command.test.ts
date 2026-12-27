@@ -106,7 +106,7 @@ describe('karura mode <モード ID>(モードの変更)', () => {
     const result = runMode(dir, 'poc', '--dry-run');
     assertExitCode(result, 0);
     assert.match(result.stdout, /^Mode change: Large-scale development \(large\) -> PoC \(poc\)\n/);
-    assert.match(result.stdout, /Artifacts used in PoC that do not exist yet\n {2}docs\/D1\.business-requirements\/business-requirement-document\.md {2}\(\/d1-business-requirement-document\)/);
+    assert.match(result.stdout, /Artifacts used in PoC that do not exist yet\n {2}docs\/D1\.business-requirements\/user-story-list\.md {2}\(\/d1-user-story-list\)/);
     assert.match(result.stdout, /Dry run: nothing was written to /);
     assert.ok(!exists(dir, '.karura/reports'));
     assert.equal(readJson(dir, MANIFEST_FILE).mode, 'large');
@@ -127,7 +127,7 @@ describe('karura mode <モード ID>(モードの変更)', () => {
     const actionOf = (filePath: string) => json.files.find((file: { path: string }) => file.path === filePath)?.action;
     assert.equal(actionOf('.claude/settings.json'), 'skip');
     assert.equal(actionOf('.gitattributes'), 'skip');
-    assert.ok(json.artifacts.missing.some((artifact: { skill: string }) => artifact.skill === 'd1-business-requirement-document'));
+    assert.ok(json.artifacts.missing.some((artifact: { skill: string }) => artifact.skill === 'd1-user-story-list'));
     assert.match(json.disclaimer, /^KARURA does not recreate existing artifacts\. Artifacts made in the previous mode may not fit the skills of the new mode\. Reviewing and recreating/);
   });
 
@@ -195,10 +195,10 @@ describe('karura mode <モード ID>(モードの変更)', () => {
   test('Karura の版が変わるファイルと変わらないファイルがあれば、「残す」の選択肢で、横に置くのは前者だけと示す', () => {
     const dir = installLarge();
     makeUserCreatedFile(dir, 'CLAUDE.md', '# 自分の規約\n');
-    writeFile(dir, '.claude/skills/d1-actor-list/SKILL.md', '# 修正したスキル\n');
+    writeFile(dir, '.claude/skills/karura-mode/SKILL.md', '# 修正したスキル\n');
     const result = switchInTerminal(dir, '\n');
     assertExitCode(result, 1);
-    assert.match(result.stdout, /review {7}\.claude\/skills\/d1-actor-list\/SKILL\.md \(you modified this file; KARURA's version has not changed\)/);
+    assert.match(result.stdout, /review {7}\.claude\/skills\/karura-mode\/SKILL\.md \(you modified this file; KARURA's version has not changed\)/);
     assert.match(result.stdout, /1\) Keep your files, and save KARURA's new version next to each file that has one \(e\.g\. CLAUDE\.md -> CLAUDE\.karura\.md\)\n/);
   });
 
