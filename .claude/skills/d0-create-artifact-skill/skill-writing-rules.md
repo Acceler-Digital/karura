@@ -52,9 +52,20 @@ SKILL.mdには「その成果物を生成するために実際に必要な固有
 | インプットする成果物の表 | SKILL.md | `modes/<モードID>/input-artifacts.md` |
 | テンプレート | `template.md` | `modes/<モードID>/template.md` |
 
-- 分けるときは、そのスキルを使うすべてのモードの分を置き、分けないときの置き場所には残さない。
-- SKILL.mdには、今のモードのファイルの中身を差し込む行と、そのコマンドを許可する`allowed-tools`を書く。書き方は`.claude/skills/d1-user-story-list/SKILL.md`に合わせる。
-- SKILL.mdのほかの章は、すべてのモードで共通にする。モードで変わる成果物は名前で書かず、`input-artifacts.md`の「内容」の列に書いた役割で呼ぶ(例: 「ストーリーの元になる要求」の成果物)。
+- 分けるときは、そのスキルを使うすべてのモードの分を置き、分けないときの置き場所には残さない。使わないモードのフォルダは作らない。
+- SKILL.mdの、分けた表やテンプレートを書く場所には、今のモードのファイルの中身を差し込む次の行を書く。最後の引数はファイル名にする。
+
+  ```markdown
+  !`python3 -I "${CLAUDE_PROJECT_DIR}/scripts/print-current-mode-file.py" "${CLAUDE_SKILL_DIR}" template.md`
+  ```
+
+- 差し込む行を書いたSKILL.mdのフロントマターには、そのコマンドの許可を書く。
+
+  ```yaml
+  allowed-tools: Bash(python3 -I "${CLAUDE_PROJECT_DIR}/scripts/print-current-mode-file.py" *)
+  ```
+
+- SKILL.mdのほかの章は、すべてのモードで共通にする。モードで変わる成果物は名前で書かず、`input-artifacts.md`の「内容」の列に書いた役割で呼ぶ(例: 「画面を分けるかの根拠」の成果物)。
 
 ## スキルdescriptionの記述方針
 
