@@ -134,7 +134,7 @@ function brighten([red, green, blue]: Rgb, glow: number): Rgb {
  * ロゴに左上から右下へのグラデーションを掛け、キャッチコピーは薄く表示する。
  * frame を渡すと、アニメーションの途中の 1 コマを描く。省くと、描き終えた状態になる。
  */
-export function colorizeLogo(
+function colorizeLogo(
   lines: string[],
   colorMode: ColorMode,
   { sweepFront = Infinity, taglineLength = Infinity }: Frame = {},
@@ -176,7 +176,7 @@ export function colorizeLogo(
  * アニメーションの全コマ。光の帯が左から右へ走ってロゴを描き、続けてキャッチコピーを打ち出す。
  * 最後のコマは、アニメーションしないときの表示と同じになる。
  */
-export function animationFrames(logo: Logo, colorMode: ColorMode): string[][] {
+function animationFrames(logo: Logo, colorMode: ColorMode): string[][] {
   // 光の帯の先頭が、最も遅れて届く最下行の右端に達すると、ロゴを描き切る
   const drawDistance = logo.width + (logo.lines.length - 1) * SWEEP_SLANT;
   const taglineFullLength = Math.max(
@@ -213,7 +213,7 @@ export function animationFrames(logo: Logo, colorMode: ColorMode): string[][] {
  * - CI のログや、KARURA_NO_ANIMATION を設定した利用者の端末では、動きのある表示を避ける
  * - 書き直しのためにカーソルを上へ戻すので、ロゴ全体が画面の高さに収まっている必要がある
  */
-export function shouldAnimate(
+function shouldAnimate(
   logo: Pick<Logo, 'lines'>,
   colorMode: ColorMode,
   { rows = DEFAULT_ROWS, env = process.env }: { rows?: number; env?: NodeJS.ProcessEnv } = {},
@@ -223,7 +223,7 @@ export function shouldAnimate(
 }
 
 /** コマを順に、同じ位置へ描き直して表示する */
-export async function playAnimation(frames: string[][], stream: BannerStream = process.stdout): Promise<void> {
+async function playAnimation(frames: string[][], stream: BannerStream = process.stdout): Promise<void> {
   const height = frames[0]?.length ?? 0;
   const showCursor = () => stream.write(SHOW_CURSOR);
   // 途中で Ctrl+C を押されても、カーソルを消したままにしない

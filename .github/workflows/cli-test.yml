@@ -4,8 +4,6 @@ name: CLI テスト
 
 on:
   pull_request:
-  push:
-    branches: [main]
 
 permissions:
   contents: read
@@ -19,6 +17,10 @@ jobs:
         os: [ubuntu-latest, windows-latest, macos-latest]
         # package.json の engines の下限と、最新の LTS
         node: [24, 26]
+        # GitHub の macOS のマシンは不足しやすく、順番が来ないまま失敗になることがあるため、1 つだけにする
+        exclude:
+          - os: macos-latest
+            node: 24
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

@@ -2,7 +2,7 @@
 import { escapeRegExp, toLfText } from '../text.ts';
 
 /** 先頭の --- で囲まれた frontmatter の、閉じる --- の行番号。frontmatter がなければ null */
-export function findFrontmatterEnd(lines: readonly string[]): number | null {
+function findFrontmatterEnd(lines: readonly string[]): number | null {
   if (lines[0]?.trimEnd() !== '---') return null;
   const end = lines.findIndex((line, index) => index > 0 && line.trimEnd() === '---');
   return end > 0 ? end : null;
