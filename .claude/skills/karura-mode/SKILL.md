@@ -79,7 +79,7 @@ argument-hint: "[モードID]"
 | `files[].reason` | `conflict`のときだけ。`modified`(利用者が修正した)/ `modified-same`(利用者が修正した、または前回の確認で「残す」を選んだファイルで、KARURAが用意した内容が新旧のモードで同じ)/ `modified-unused`(利用者が修正した、新しいモードで使わないファイル)/ `user-created`(新しいモードでKARURAが置くファイルと同じパスにある、台帳に無い利用者のファイル。利用者が作ったファイルか、前回の確認で「残す」を選んだファイル) |
 | `files[].diff` | `conflict`のときだけ。`modified`・`modified-same`・`modified-unused`では`-`の側がKARURAが前に書き込んだ内容、`+`の側が利用者の手元の内容。`user-created`では`-`の側が新しいモードでKARURAが用意した内容、`+`の側が利用者の手元の内容。そのパスにフォルダ等のファイルでないものがあるときは空文字 |
 | `artifacts.unused` | 新しいモードで使わなくなる成果物のファイル |
-| `artifacts.changed` | 新旧どちらのモードにもあり、作るスキルの中身が変わる成果物のファイル |
+| `artifacts.changed` | 新旧どちらのモードにもあり、作り方(スキル・テンプレート・インプットする成果物のいずれか)が変わる成果物のファイル |
 | `artifacts.missing` | 新しいモードで使うが、まだ無い成果物。`path`は`<…>`を含むことがある |
 | `artifacts.*[].skill` | その成果物を作るスキルの名前。先頭に`/`は付かない |
 

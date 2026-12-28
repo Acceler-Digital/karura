@@ -65,7 +65,7 @@ function printModePlan(plan: ModeChangePlan, reportPath: string | null): void {
   }
   const sections: [title: string, lines: string[]][] = [
     [`Artifacts not used in ${to.label}`, artifacts.unused.map(({ path: artifactPath }) => artifactPath)],
-    [`Artifacts made by a different skill in ${to.label} (consider recreating them)`, artifacts.changed.map(({ path: artifactPath }) => artifactPath)],
+    [`Artifacts created differently in ${to.label} (consider recreating them)`, artifacts.changed.map(({ path: artifactPath }) => artifactPath)],
     [`Artifacts used in ${to.label} that do not exist yet`, artifacts.missing.map(({ path: artifactPath, skill }) => `${artifactPath}  (/${skill})`)],
   ];
   for (const [title, lines] of sections) {
@@ -143,7 +143,7 @@ function printModeChangeSummary(plan: ModeChangePlan, result: ModeChangeResult):
   const { changed, missing } = plan.artifacts;
   if (changed.length > 0) {
     nextSteps.push({
-      title: 'Review the artifacts now made by a different skill, and recreate them if needed:',
+      title: `Review the artifacts created differently in ${plan.to.label}, and recreate them if needed:`,
       lines: changed.map(({ path: artifactPath }) => artifactPath),
     });
   }
