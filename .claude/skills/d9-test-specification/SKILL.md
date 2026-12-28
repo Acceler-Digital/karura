@@ -25,7 +25,7 @@ artifacts-ja:
 | `docs/D1.business-requirements/use-case-list.md` | ユースケース一覧。ユースケースのトリガと主要価値を、業務シナリオの手順の作成に利用 |
 | `docs/D2.system-requirements/function-list.md` | 機能一覧。機能の概要を、手順と期待結果の具体化に利用 |
 | `docs/D2.system-requirements/screen-list.md` | 画面一覧。画面の名称を、手順に記載する画面名の確認に利用 |
-| `docs/D2.system-requirements/screen-flow-diagram.md` | 画面遷移図。画面間の遷移を、画面操作の手順と期待結果の作成に利用 |
+| `docs/D2.system-requirements/screen-flow-diagrams/*.md` | 画面遷移図。画面間の遷移を、画面操作の手順と期待結果の作成に利用 |
 | `docs/D3.system-design/c4-level2-container.md` | C4モデル レベル2。連携方式を、外部連携・非同期の手順の組み立てに利用 |
 | `docs/D3.system-design/c4-level2-sequences/*.md` | C4モデル レベル2シーケンス。処理の流れと分岐を、テスト手順の組み立てに利用 |
 | `docs/D3.system-design/batch-list.md` | バッチ一覧。バッチの起動条件を、テスト手順の組み立てに利用 |

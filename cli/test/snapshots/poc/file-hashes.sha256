@@ -24,13 +24,13 @@ dd8b4d963153334b8cffc0a496381bdaf22904f599dc4a8472ad5ada4578a89b  .claude/skills
 811508acc163386723374343b6c57fcb9d1fbb78402be0719c227430d3251acb  .claude/skills/d3-c4-level2-container/template.md
 294b1878f0d9ad3057a9e50829a1d965bb7f226f2b5485e13ad22d163d67f1c2  .claude/skills/d3-c4-level2-sequences/SKILL.md
 abb2a294b6a8c070011a437d7fc3e70bfcdaa58ad5a3db50ea11256b5375b3a4  .claude/skills/d3-c4-level2-sequences/template.md
-90d86b8ecae05fcdbcca2cd5f1035c8d105897c6192f16146b58ebabc340fbdf  .claude/skills/d3-er-diagram/SKILL.md
+7682df3ef5ffc15deff1aba040ddd171f7d05db705d0178e63439ada474013af  .claude/skills/d3-er-diagram/SKILL.md
 40168626942f456e827936e94731d9e087685c565b1bf34437903684f51e341b  .claude/skills/d3-er-diagram/template.md
 df1677d706c5e72cfcaada143cb6c1cfdf70ccee5a407d18fd9d3c056ba796df  .claude/skills/d9-test-data-requirements/SKILL.md
 f1916340116bbbc291f20c8f3efb41187da8c25f5e7c68cdf36f0b1309bd82f9  .claude/skills/d9-test-data-requirements/template.md
 f7ead4476dfa118ff3eaa2cde311257992500e170ede8bcaa9c9e10f441c3286  .claude/skills/d9-test-data-tool/SKILL.md
 6ba2255b306d7e78d8c2e6ffa9074a1f1196d6434a546be6f10a61606f381174  .claude/skills/d9-test-data-tool/template.md
-9f3c9460980e332b937b7c826e4189598c3c16e0060a6e02ae816225fd47b563  .claude/skills/d9-test-perspectives/SKILL.md
+046a27974d12ccf6285329cef53b7dbe243506ecaa3dca070fc626b3155d5a51  .claude/skills/d9-test-perspectives/SKILL.md
 eb26ae12ce8e00013f8e4756867dc6d4d0bf7d336fa949dd8f5dc06aad9b762a  .claude/skills/d9-test-perspectives/template.md
 9153e2e7563b0f5541d7630aa980db6bc7013c04ab762c6f817cd931bc56062b  .claude/skills/karura-mode/SKILL.md
 b76df159bc8836c2dc77e6e7c29805de74171c2b1909901fb0a98ddbc9684404  .gitattributes
