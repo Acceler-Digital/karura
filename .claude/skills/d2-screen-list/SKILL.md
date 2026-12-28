@@ -1,6 +1,7 @@
 ---
 name: d2-screen-list
 description: 画面一覧の新規作成・更新を支援する。機能一覧・ユースケース一覧をもとに、本システムが提供する画面をSCR-* で台帳化するD2成果物。機能一覧の策定後、Figmaで画面遷移図・ワイヤーフレームを起こす前に呼び出す。
+allowed-tools: Bash(python3 -I "${CLAUDE_PROJECT_DIR}/scripts/print-current-mode-file.py" *)
 artifacts-ja:
   - 画面一覧
 ---
@@ -14,13 +15,7 @@ artifacts-ja:
 
 ## インプットする成果物
 
-| 成果物のパス | 内容 |
-|---|---|
-| `docs/D2.system-requirements/function-list.md` | 機能一覧。画面を起こす起点 |
-| `docs/D1.business-requirements/use-case-list.md` | ユースケース一覧。操作の流れと画面の並び順の根拠 |
-| `docs/D1.business-requirements/user-story-list.md` | ユーザーストーリー一覧。画面に表示すべき情報の補助 |
-| `docs/D1.business-requirements/domain-requirements/*.md` | ドメイン要求仕様書群。画面を分けるかの根拠(§データアクセス要求・§UI/UX方針) |
-| `docs/D1.business-requirements/product-requirement-document.md` | PRD。対象デバイスの根拠(§利用形態) |
+!`python3 -I "${CLAUDE_PROJECT_DIR}/scripts/print-current-mode-file.py" "${CLAUDE_SKILL_DIR}" input-artifacts.md`
 
 ## アウトプットする成果物
 
@@ -74,7 +69,7 @@ UCごとに操作の流れをたどり、画面候補を出す。同じアクタ
 | **画面種別** | `一覧` / `詳細` / `入力` / `確認` / `完了` / `ダッシュボード` / `ダイアログ` / `案内`(エラー・次行動提示など表示専用)のいずれか |
 | **画面概要** | 画面の目的と主な表示情報・操作を1〜2文。遷移先・レイアウトや、画面の外で行うことは書かない |
 | **利用アクター** | 画面を実際に操作・閲覧するアクター |
-| **対象デバイス** | 利用アクターのPRD §利用形態 の端末(`PC` / `タブレット` / `スマートフォン`) |
+| **対象デバイス** | 「対象デバイスの根拠」にある、利用アクターの端末(`PC` / `タブレット` / `スマートフォン`) |
 | **関連UC / 関連FUNC** | 画面が関わる`UC-*` / `FUNC-*` |
 
 #### 2.5 並び順・ラベル
