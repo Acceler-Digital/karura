@@ -181,9 +181,9 @@ describe('合成の失敗', () => {
   test('モードの一覧と部品のフォルダの誤り', () => {
     assert.match(composeFailures(makeFixturePackage(), 'unknown').join('\n'), /The unknown mode is not in the list/);
     assert.match(composeFailures(makeFixturePackage({ 'modes/large/notes.md': '# メモ\n' })).join('\n'), /modes\/large\/notes\.md: The base mode \(large\) cannot have parts other than the artifact flow/);
-    const brokenModes = makeFixturePackage({ 'modes/modes.json': JSON.stringify({ base: 'large', default: 'x', modes: [{ id: 'large', label: 'L', description: 'd', notice: 'n' }] }) });
+    const brokenModes = makeFixturePackage({ 'modes/modes.json': JSON.stringify({ base: 'large', default: 'x', modes: [{ id: 'large', label: 'L', labelJa: '大', description: 'd', notice: 'n' }] }) });
     assert.match(composeFailures(brokenModes, 'large').join('\n'), /"default" must be one of the mode IDs \(large\)/);
-    const unknownBase = makeFixturePackage({ 'modes/modes.json': JSON.stringify({ base: 'x', default: 'large', modes: [{ id: 'large', label: 'L', description: 'd', notice: 'n' }] }) });
+    const unknownBase = makeFixturePackage({ 'modes/modes.json': JSON.stringify({ base: 'x', default: 'large', modes: [{ id: 'large', label: 'L', labelJa: '大', description: 'd', notice: 'n' }] }) });
     assert.match(composeFailures(unknownBase, 'large').join('\n'), /"base" must be one of the mode IDs \(large\)/);
   });
 

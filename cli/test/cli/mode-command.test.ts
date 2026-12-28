@@ -265,7 +265,9 @@ describe('karura init のモード', () => {
     const dir = makeTempDir();
     const result = runKaruraInTerminal({ input: 'x\n3\n' }, 'init', dir);
     assertExitCode(result, 0);
-    assert.match(result.stdout, /Which mode do you want to use\?\n {2}1\) Large-scale development \(large\)\n {5}For large enterprise development\./);
+    assert.match(result.stdout, /Which mode do you want to use\?\n {2}1\) Large-scale development \(大規模開発\)\n {5}For large enterprise development\./);
+    assert.match(result.stdout, /^ {2}2\) Small\/medium-scale development \(中小規模開発\)$/m);
+    assert.match(result.stdout, /^ {2}3\) PoC \(PoC開発\)$/m);
     assert.match(result.stdout, /\? Select an option \[1-3\] \(default: 1\): /);
     assert.match(result.stdout, /Please enter 1, 2, or 3\./);
     assert.equal(readJson(dir, MANIFEST_FILE).mode, 'poc');

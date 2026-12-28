@@ -66,8 +66,8 @@ export const MODES = {
   base: 'large',
   default: 'large',
   modes: [
-    { id: 'large', label: 'Large', description: 'For large projects.', notice: 'Large notice.' },
-    { id: 'poc', label: 'PoC', description: 'For proofs of concept.', notice: 'PoC notice.' },
+    { id: 'large', label: 'Large', labelJa: '大規模', description: 'For large projects.', notice: 'Large notice.' },
+    { id: 'poc', label: 'PoC', labelJa: '実証', description: 'For proofs of concept.', notice: 'PoC notice.' },
   ],
 };
 

@@ -134,7 +134,7 @@ async function chooseConflictResolution(conflicts: ConflictStep[]): Promise<Conf
 /** 導入するモードを選ばせる(仕様書 §6.4)。キャンセルなら null を返す */
 async function chooseMode(modeList: ModeList): Promise<string | null> {
   console.log('Which mode do you want to use?');
-  const choices = modeList.modes.map((mode) => ({ value: mode.id, label: formatMode(mode), description: mode.description }));
+  const choices = modeList.modes.map(({ id, label, labelJa, description }) => ({ value: id, label: `${label} (${labelJa})`, description }));
   const chosen = await chooseByNumber(choices, { question: SELECT_OPTION, defaultValue: modeList.default });
   if (chosen !== null) console.log('');
   return chosen;
