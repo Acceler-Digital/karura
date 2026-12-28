@@ -11,7 +11,7 @@ artifacts-ja:
 
 | 成果物のパス | 内容 |
 |---|---|
-| `docs/D1.business-requirements/product-requirement-document.md` | 親文書のPRD(方針・体験設計・ドメイン要求仕様書群への分割方針の参照元) |
+| `docs/D1.business-requirements/product-requirement-document.md` | 親文書のPRD(方針・体験設計の参照元) |
 | `docs/D1.business-requirements/domain-requirements/domain-common-requirement-document.md` | ドメイン共通要求仕様書(重複する要求を書かないための確認先、機密区分の語彙の引用元) |
 | `docs/D1.business-requirements/domain-definition-document.md` | ドメイン定義書(対象ドメインの定義・ドメイン間連携の正典) |
 | `docs/D1.business-requirements/actor-list.md` | アクター一覧(業務主体の参照元) |
@@ -84,7 +84,7 @@ artifacts-ja:
 - **責務境界を業務ルール化する**: 後続ドメイン・既存システムとの分担が明確なドメインでは、「本ドメインの責務はXXXまでとし、以降は……の責務とする」を業務ルールとして1項立てる。これにより下流の機能一覧・C4・シーケンス図で責務漏れ/重複を起こさない
 - **連携はドメイン定義書を起点**: 専用の「他ドメインとの連携」章は持たないが、業務ルール・状態遷移の根拠/契機はドメイン定義書の「ドメイン間の主な連携」と矛盾させない。詳細シーケンスは下流のC4モデル レベル1・レベル2のシーケンス図に降ろす
 - **フェーズ2ラベル**: 初期フェーズ対象外の業務ルール・データは`[フェーズ2]`ラベルで境界を明示し、PRD・BRDの同種ラベルと表記を揃える
-- **1ドメイン=1ファイル**: ドメイン定義書の全ドメインに対し原則1ファイル。PRD「ドメイン構成と要求仕様書群への分割方針」での統合/分割判断に従う
+- **1ドメイン=1ファイル**: ドメイン定義書の全ドメインに対し原則1ファイル
 
 ## 完成時のセルフチェック
 
