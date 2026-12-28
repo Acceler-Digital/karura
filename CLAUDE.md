@@ -122,6 +122,7 @@ Claudeが推測・仮置きで埋めた箇所には可視マーカーを残す�
 | 成果物スキル | `.claude/skills/<phase>-<artifact-name>/SKILL.md` |
 | 成果物テンプレート | `.claude/skills/<phase>-<artifact-name>/template.md` |
 | 図のテンプレート(図を別ファイルに書き出す成果物のみ) | `.claude/skills/<phase>-<artifact-name>/template.<図の形式>`(例: `template.drawio.svg`) |
+| モードで分けるファイル(ユーザーが分けると決めたスキルのみ) | `.claude/skills/<phase>-<artifact-name>/modes/<モードID>/input-artifacts.md`・`template.md` |
 
 `<phase>`は`D0.project-management`, `D1.business-requirements`, `D2.system-requirements`などのフェーズ別ディレクトリ名。
 スキル名は`<phase>-<artifact-kebab>`形式(例: `d1-business-requirement-document`)。
@@ -143,7 +144,7 @@ Claudeが推測・仮置きで埋めた箇所には可視マーカーを残す�
 
 ### 成果物スキルの書き方
 
-成果物スキル(SKILL.md・template.md・図のテンプレート)を作成・更新するときの規約(template / SKILL / CLAUDEの責務分担、SKILL.mdの章構成と書かないもの、descriptionの記述方針)は`.claude/skills/d0-create-artifact-skill/skill-writing-rules.md`に定める。スキル経由・直接対話を問わず、成果物スキルを作成・更新する前に同ファイルを読む。
+成果物スキル(SKILL.md・template.md・図のテンプレート)を作成・更新するときの規約(template / SKILL / CLAUDEの責務分担、SKILL.mdの章構成と書かないもの、モードでの分け方、descriptionの記述方針)は`.claude/skills/d0-create-artifact-skill/skill-writing-rules.md`に定める。スキル経由・直接対話を問わず、成果物スキルを作成・更新する前に同ファイルを読む。
 
 ## 5. 参照元の境界
 

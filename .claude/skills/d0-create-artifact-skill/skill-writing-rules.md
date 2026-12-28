@@ -43,6 +43,30 @@ SKILL.mdには「その成果物を生成するために実際に必要な固有
 - **上記以外の定型セクション**: 「本書について」「留意事項」「下流伝搬」等を型として置かない。下流の都合で守るべきことは、重要ルールか処理の中に書く。
 - **記号的な式によるルール表現**: 「1画面 = A × B」のような略式で書かず、平易な文で書く。
 
+## モードでの分け方
+
+モードは、大規模(`large`)・中小規模(`medium`)・PoC(`poc`)の3つがある。モードで分けてよいのは、次の2つだけとする。どのスキルの何を分けるかはユーザーが決める。指示が無ければ分けない。
+
+| 分けるもの | 分けないときの置き場所 | 分けるときの置き場所 |
+|---|---|---|
+| インプットする成果物の表 | SKILL.md | `modes/<モードID>/input-artifacts.md` |
+| テンプレート | `template.md` | `modes/<モードID>/template.md` |
+
+- 分けるときは、そのスキルを使うすべてのモードの分を置き、分けないときの置き場所には残さない。使わないモードのフォルダは作らない。
+- SKILL.mdの、分けた表やテンプレートを書く場所には、今のモードのファイルの中身を差し込む次の行を書く。最後の引数はファイル名にする。
+
+  ```markdown
+  !`python3 -I "${CLAUDE_PROJECT_DIR}/scripts/print-current-mode-file.py" "${CLAUDE_SKILL_DIR}" template.md`
+  ```
+
+- 差し込む行を書いたSKILL.mdのフロントマターには、そのコマンドの許可を書く。
+
+  ```yaml
+  allowed-tools: Bash(python3 -I "${CLAUDE_PROJECT_DIR}/scripts/print-current-mode-file.py" *)
+  ```
+
+- SKILL.mdのほかの章は、すべてのモードで共通にする。モードで変わる成果物は名前で書かず、`input-artifacts.md`の「内容」の列に書いた役割で呼ぶ(例: 「画面を分けるかの根拠」の成果物)。
+
 ## スキルdescriptionの記述方針
 
 成果物スキル(`.claude/skills/<skill-name>/SKILL.md`)のfrontmatter `description`は**最小限**に保つ。`description`の唯一の役割は**ルーティング判定**(モデルが全スキルのdescriptionだけを読み比べ、どれを発火すべきか決める)であり、判定に効かない情報を記載するとノイズになって発火精度を下げてしまうため。
