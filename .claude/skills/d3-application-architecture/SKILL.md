@@ -1,6 +1,7 @@
 ---
 name: d3-application-architecture
 description: アプリケーションアーキテクチャの新規作成・更新を支援する。C4モデル レベル2のコンテナを何で作り、環境ごとにどこへ配置するかを決めてMermaidで図示するD3成果物。C4モデル レベル2(コンテナ)の作成後に呼び出す。
+allowed-tools: Bash(python3 -I "${CLAUDE_PROJECT_DIR}/scripts/print-current-mode-file.py" *)
 artifacts-ja:
   - アプリケーションアーキテクチャ
 ---
@@ -16,13 +17,7 @@ artifacts-ja:
 
 ## インプットする成果物
 
-| 成果物のパス | 内容 |
-|---|---|
-| `docs/D3.system-design/c4-level2-container.md` | C4モデル レベル2。配置する利用者・コンテナ・外部サービスと、その組み合わせ・向き・連携方式の定義元 |
-| `docs/D3.system-design/c4-level2-sequences/**/*.md` | C4モデル レベル2シーケンス。実行を起こす契機、外部サービスの操作のしかた、中断と再開の扱い |
-| `docs/D1.business-requirements/domain-requirements/domain-common-requirement-document.md` | ドメイン共通要求仕様書。§非機能要求から稼働形態・処理量・運用費・保守性を、§セキュリティ要求から認証情報とアクセス制御の扱いを引く |
-| `docs/D1.business-requirements/product-requirement-document.md` | PRD。§制約事項から費用と体制の制約を引く。ドメイン共通要求仕様書が無いなら、§非機能要求・§セキュリティ要求もPRDから引く |
-| `docs/D2.system-requirements/adr/**/*.md`(想定パス・未作成) | ADR。確定済みの設計判断 |
+!`python3 -I "${CLAUDE_PROJECT_DIR}/scripts/print-current-mode-file.py" "${CLAUDE_SKILL_DIR}" input-artifacts.md`
 
 ## アウトプットする成果物
 
@@ -55,7 +50,7 @@ artifacts-ja:
 
 #### 2.1 上流を読む
 
-C4モデル レベル2から、配置するコンテナ・外部サービス・利用者と、線でつながる組み合わせ・向き・連携方式を控える。C4モデル レベル2シーケンスから、実行を起こす契機・外部サービスの操作のしかた・中断と再開の扱いを控える。ドメイン共通要求仕様書とPRDから、稼働形態・処理量・運用費の上限・認証情報の扱い・体制の制約を控える。もしADRが存在するなら、承認済みの決定だけを採用する。
+C4モデル レベル2から、配置するコンテナ・外部サービス・利用者と、線でつながる組み合わせ・向き・連携方式を控える。C4モデル レベル2シーケンスから、実行を起こす契機・外部サービスの操作のしかた・中断と再開の扱いを控える。稼働形態・処理量・運用費の上限・認証情報の扱い・体制の制約を、それぞれの「根拠」の成果物から控える。もしADRが存在するなら、承認済みの決定だけを採用する。
 
 #### 2.2 環境を決める
 
