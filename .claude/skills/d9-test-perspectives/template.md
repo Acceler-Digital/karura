@@ -1,5 +1,5 @@
 <!--
-振る舞いルールは `.claude/skills/d9-test-perspectives/SKILL.md`、汎用規約はリポジトリ直下の `CLAUDE.md` を参照
+振る舞いルールは`.claude/skills/d9-test-perspectives/SKILL.md`、汎用規約はリポジトリ直下の`CLAUDE.md`を参照
 -->
 
 # テスト観点一覧({{プロジェクト名}})
