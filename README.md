@@ -89,7 +89,7 @@ KARURAの利用に必要なツールは以下の通りです。用途に応じ�
 | [Claude Code](https://code.claude.com/) | 成果物の生成・更新(必須) | — |
 | `git` | バージョン管理(必須) | 通常はプリインストール済み |
 | [Node.js](https://nodejs.org/) 24以降 | `karura`コマンドの実行(導入時のみ) | 導入したファイルの利用には不要 |
-| [Python](https://www.python.org/) 3.9以降 | 表記規約フック(`.claude/hooks/lint-text-style.py`)・補助スクリプト(マーカー集計・成果物一覧の生成)の実行 | 未導入でも成果物は生成できるが、和欧間スペースの自動修正やリンク切れの検出が行われない。macOSはXcode Command Line Toolsに同梱。**Windowsは`python3`コマンドで起動できるようにする必要がある** |
+| [Python](https://www.python.org/) 3.9以降 | モードで分かれているスキルの読み込み(必須)、表記規約フック(`.claude/hooks/lint-text-style.py`)・補助スクリプト(マーカー集計・成果物一覧の生成)の実行 | 未導入だと、モードで分かれているスキル(ビジネス要件定義書 等)を使えず、和欧間スペースの自動修正やリンク切れの検出も行われない。macOSはXcode Command Line Toolsに同梱。**Windowsは`python3`コマンドで起動できるようにする必要がある** |
 
 ### 1. karuraコマンドをインストールする
 
