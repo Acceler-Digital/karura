@@ -75,12 +75,12 @@ export const MODES = {
  * 次の内容のパッケージを作り、パッケージ直下のパスを返す。extraFiles で、ファイルを足す・置き換える(null なら消す)。
  *
  * ベース(large)
- * - skill-a: 成果物 A(docs/a.md)。PoC ではパッチで変える
+ * - skill-a: 成果物 A(docs/a.md)。PoC では SKILL.md を置き換える
  * - skill-b: 成果物 B(docs/reqs/<name>.md)。PoC の成果物フローに無いので、PoC では使わない
  * - skill-c: 成果物 C(docs/reqs/common.md)。B の <name> にも当てはまるパス
  * - skill-d: 成果物 D(docs/d.md)。どのモードでも同じ
  * - tool: artifacts-ja を持たない。どのモードにも入る
- * PoC: 成果物フローは A・C・D。skill-a の SKILL.md にパッチを当て、poc-notes.md を足す
+ * PoC: 成果物フローは A・C・D。skill-a の SKILL.md を置き換え、poc-notes.md を足す
  */
 export function makeFixturePackage(extraFiles: Record<string, string | null> = {}): string {
   const root = makeTempDir();
@@ -97,7 +97,7 @@ export function makeFixturePackage(extraFiles: Record<string, string | null> = {
     'modes/large/artifact-flow.drawio.svg': makeFlowSvg(['成果物A', '成果物B', '成果物C', '成果物D']),
     'modes/modes.json': JSON.stringify(MODES, null, 2),
     'modes/poc/artifact-flow.drawio.svg': makeFlowSvg(['成果物A', '成果物C', '成果物D']),
-    'modes/poc/claude/skills/skill-a/SKILL.md.patch': '<!-- karura:append "## 手順" -->\n2. PoC では簡単に書く\n',
+    'modes/poc/claude/skills/skill-a/SKILL.md': makeSkillMd({ artifacts: ['成果物A'], outputs: ['docs/a.md'], body: '## 手順\n\n1. 書く\n2. PoC では簡単に書く\n' }),
     'modes/poc/claude/skills/skill-a/poc-notes.md': '# PoC のメモ\n',
     ...extraFiles,
   };

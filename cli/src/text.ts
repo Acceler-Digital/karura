@@ -1,4 +1,4 @@
-// テキストを読み書きする小さな関数。Markdown(パッチ・frontmatter・SKILL.md)を読むときと、
+// テキストを読み書きする小さな関数。Markdown(frontmatter・SKILL.md)を読むときと、
 // 導入先の設定ファイル(manifest.json・settings.json)の JSON を読み書きするときに使う。
 // ほかのモジュールを読み込まないので、どこからでも使える
 

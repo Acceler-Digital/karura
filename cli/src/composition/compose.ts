@@ -8,14 +8,12 @@ import { ArtifactFlowError, readArtifactFlowBoxes, type ArtifactFlowBox } from '
 import { readFrontmatterList } from './frontmatter.ts';
 import { MODES_FILE, MODES_DIR, loadModes, type ModeList } from './mode-list.ts';
 import { PACKAGE_ROOT, readPackageJson } from './package-info.ts';
-import { applyPatch } from './patch.ts';
 
 // 成果物フロー。マスターは、どのモードのものも modes/<モード ID>/ の直下に置く。
 // docs/ は導入先のプロジェクトの成果物を置く場所なので、使うモードのものだけを、導入先の docs/ に書く
 const ARTIFACT_FLOW_FILE = 'artifact-flow.drawio.svg';
 const ARTIFACT_FLOW_TARGET = `docs/D0.project-management/${ARTIFACT_FLOW_FILE}`;
 const SKILLS_DIR = '.claude/skills/';
-const PATCH_EXTENSION = '.patch';
 // 部品では、導入先の .claude/ を claude/ と書く。Claude Code が部品のスキルを本物として読み込まないようにするため
 const PART_CLAUDE_DIR = 'claude/';
 
@@ -169,7 +167,6 @@ export function composeMode(mode: string, packageRoot = PACKAGE_ROOT, base?: Bas
 
   // 3. 部品を読み、成果物フローは docs/ のパスに、パスの先頭の claude/ は .claude/ に読み替える。部品のフォルダが無いモードは、ベースと同じ
   const replacements = new Map<string, Part>();
-  const patches = new Map<string, Part>();
   if (mode !== baseMode && partsDirExists(mode)) {
     const { files: partFiles, dirs } = listFilesUnder(path.join(packageRoot, partsDir));
     for (const dir of dirs.filter((dir) => path.posix.basename(dir) === '.claude')) {
@@ -179,7 +176,7 @@ export function composeMode(mode: string, packageRoot = PACKAGE_ROOT, base?: Bas
       const source = `${partsDir}/${file}`;
       if (file.split('/').includes('.claude')) continue;
       if (path.posix.basename(file) === 'CLAUDE.md') {
-        fail(source, 'Parts cannot contain a file named CLAUDE.md. To change CLAUDE.md, use CLAUDE.md.patch');
+        fail(source, 'Parts cannot contain a file named CLAUDE.md. CLAUDE.md is the same in every mode');
         continue;
       }
       if (file === ARTIFACT_FLOW_TARGET) {
@@ -189,8 +186,7 @@ export function composeMode(mode: string, packageRoot = PACKAGE_ROOT, base?: Bas
       let target = file;
       if (file === ARTIFACT_FLOW_FILE) target = ARTIFACT_FLOW_TARGET;
       else if (file.startsWith(PART_CLAUDE_DIR)) target = `.claude/${file.slice(PART_CLAUDE_DIR.length)}`;
-      if (target.endsWith(PATCH_EXTENSION)) patches.set(target.slice(0, -PATCH_EXTENSION.length), { source, target });
-      else replacements.set(target, { source, target });
+      replacements.set(target, { source, target });
     }
   }
 
@@ -240,7 +236,7 @@ export function composeMode(mode: string, packageRoot = PACKAGE_ROOT, base?: Bas
     if (skill !== null && unusedSkills.has(skill)) files.delete(file);
   }
 
-  // 置き換え・パッチの対象が、そのモードで使わないスキルの中にあれば、当てずに飛ばす。
+  // 置き換えの対象が、そのモードで使わないスキルの中にあれば、入れずに飛ばす。
   // モードで足したスキルが成果物フローに無い失敗は 4 で示しているので、ここでは示さない
   const isInUnusedSkill = (target: string, source: string): boolean => {
     const skill = skillOf(target);
@@ -248,7 +244,7 @@ export function composeMode(mode: string, packageRoot = PACKAGE_ROOT, base?: Bas
     if (!addedSkills.has(skill)) fail(source, `${target} is a file of the skill ${skill}, which the ${mode} mode does not use`);
     return true;
   };
-  // 置き換え・パッチの結果を入れる。スキルの artifacts-ja を変えていれば失敗にする
+  // 置き換え・追加のファイルを入れる。スキルの artifacts-ja を変えていれば失敗にする
   const addFile = (source: string, file: ComposedFile) => {
     const baseFile = baseFiles.files.get(file.path);
     const changesArtifactsJa =
@@ -261,35 +257,12 @@ export function composeMode(mode: string, packageRoot = PACKAGE_ROOT, base?: Bas
 
   // 5. 置き換え・追加のファイルを入れる
   for (const [target, part] of [...replacements].sort(([a], [b]) => compareCodePoints(a, b))) {
-    if (patches.has(target)) {
-      fail(part.source, `${target} has both a replacement and a patch`);
-      continue;
-    }
     if (isInUnusedSkill(target, part.source)) continue;
     addFile(part.source, readComposedFile(packageRoot, part.source, target));
   }
-
-  // 6. パッチを当てる
-  for (const [target, part] of [...patches].sort(([a], [b]) => compareCodePoints(a, b))) {
-    if (isInUnusedSkill(target, part.source)) continue;
-    // パッチは Markdown の見出しで当てる。成果物フロー(.drawio.svg)等は、合成の途中で読む中身と食い違わないよう、置き換えで変える
-    if (!target.endsWith('.md')) {
-      fail(part.source, `${target} is not a Markdown file. To change it, use a replacement`);
-      continue;
-    }
-    const baseFile = baseFiles.files.get(target);
-    if (!baseFile) {
-      fail(part.source, `${target} is not in the base files`);
-      continue;
-    }
-    const patchText = fs.readFileSync(path.join(packageRoot, part.source), 'utf8');
-    const patched = applyPatch(baseFile.content.toString('utf8'), patchText, target);
-    for (const { line, message } of patched.failures) fail(`${part.source}:${line}`, message);
-    addFile(part.source, { path: target, content: Buffer.from(patched.text), executable: baseFile.executable });
-  }
   stopIfFailed();
 
-  // 7. パスの辞書順に並べる
+  // 6. パスの辞書順に並べる
   return { files: [...files.values()].sort((a, b) => compareCodePoints(a.path, b.path)), boxes, skillOfArtifact, base: baseFiles };
 }
 

@@ -24,8 +24,6 @@ const STAMP = '20261209-153000';
 const BACKUP = `.karura/backup/${STAMP}`;
 const KEEP: ModeChangeAnswers = { conflicts: 'keep', moveUnusedArtifacts: false };
 const OVERWRITE: ModeChangeAnswers = { conflicts: 'overwrite', moveUnusedArtifacts: false };
-// PoC で CLAUDE.md の中身が変わるパッケージを作るための部品
-const POC_CLAUDE_MD_PATCH = { 'modes/poc/CLAUDE.md.patch': '<!-- karura:append "# 規約" -->\nPoC では簡単に書く\n' };
 
 /**
  * packageRoot のパッケージを mode で導入したプロジェクトを作る。
@@ -72,11 +70,6 @@ describe('Karura のファイルの判定(仕様書 §7.3)', () => {
     const dir = install(packageRoot);
     writeFile(dir, 'CLAUDE.md', '# 修正した規約\n');
     assert.equal(decisionOf(plan(packageRoot, dir), 'CLAUDE.md'), 'conflict:modified-same');
-    // 比べるのはファイルごとの中身。モードで中身が変わるなら、ケース 6 になる
-    const changingPackage = makeFixturePackage(POC_CLAUDE_MD_PATCH);
-    const changingDir = install(changingPackage);
-    writeFile(changingDir, 'CLAUDE.md', '# 修正した規約\n');
-    assert.equal(decisionOf(plan(changingPackage, changingDir), 'CLAUDE.md'), 'conflict:modified');
   });
 
   test('ケース 3・8・11: 同じパスに作った / 消した / 使わないファイルを消した', () => {
@@ -136,15 +129,14 @@ describe('適用(仕様書 §7.9)', () => {
   });
 
   test('「上書き」なら、利用者のファイルを退避用のフォルダへ写してから、上書き・削除する', () => {
-    const claudeMdPackage = makeFixturePackage(POC_CLAUDE_MD_PATCH);
-    const dir = install(claudeMdPackage);
+    const dir = install(packageRoot);
     writeFile(dir, SKILL_A, '# 修正した A\n');
     writeFile(dir, SKILL_B, '# 修正した B\n');
     writeFile(dir, 'CLAUDE.md', '# 修正した規約\n');
-    const result = applyModeChange(plan(claudeMdPackage, dir), OVERWRITE, { stamp: STAMP });
+    const result = applyModeChange(plan(packageRoot, dir), OVERWRITE, { stamp: STAMP });
     assert.equal(result.backupDir, `${BACKUP}/`);
-    assert.equal(readText(dir, SKILL_A), composedText(claudeMdPackage, 'poc', SKILL_A));
-    assert.equal(readText(dir, 'CLAUDE.md'), composedText(claudeMdPackage, 'poc', 'CLAUDE.md'));
+    assert.equal(readText(dir, SKILL_A), composedText(packageRoot, 'poc', SKILL_A));
+    assert.equal(readText(dir, 'CLAUDE.md'), composedText(packageRoot, 'poc', 'CLAUDE.md'));
     assert.ok(!exists(dir, SKILL_B));
     // 名前が .claude のフォルダと CLAUDE.md は、後ろに .bk を付けて写す
     assert.equal(readText(dir, `${BACKUP}/.claude.bk/skills/skill-a/SKILL.md`), '# 修正した A\n');
@@ -192,18 +184,18 @@ describe('適用(仕様書 §7.9)', () => {
   });
 
   test('取り込んで消した *.karura.* の元のファイルは、以後、Karura の版が変われば修正したファイルとして確認する(仕様書 §7.4)', () => {
-    // 部品を持たない(large と同じ中身の)モード mid を足したパッケージ。PoC だけ CLAUDE.md が違う
+    // 部品を持たない(large と同じ中身の)モード mid を足したパッケージ。PoC だけ skill-a の SKILL.md が違う
     const modes = { ...MODES, modes: [...MODES.modes, { id: 'mid', label: 'Mid', description: 'For tests.', notice: 'Mid notice.' }] };
-    const threeModes = makeFixturePackage({ ...POC_CLAUDE_MD_PATCH, 'modes/modes.json': JSON.stringify(modes) });
-    const dir = install(threeModes, 'large', { 'CLAUDE.md': '# 自分の規約\n' });
-    fs.rmSync(path.join(dir, 'CLAUDE.karura.md'));
-    // mid の CLAUDE.md は large と同じなので、ケース 7 と同じく確認する。「残す」なら、取り込んだとみなし、元のパスを台帳に記録する
+    const threeModes = makeFixturePackage({ 'modes/modes.json': JSON.stringify(modes) });
+    const dir = install(threeModes, 'large', { [SKILL_A]: '# 自分のスキル\n' });
+    fs.rmSync(path.join(dir, '.claude/skills/skill-a/SKILL.karura.md'));
+    // mid の SKILL.md は large と同じなので、ケース 7 と同じく確認する。「残す」なら、取り込んだとみなし、元のパスを台帳に記録する
     const toMid = plan(threeModes, dir, 'mid');
-    assert.equal(decisionOf(toMid, 'CLAUDE.md'), 'conflict:modified-same');
+    assert.equal(decisionOf(toMid, SKILL_A), 'conflict:modified-same');
     applyModeChange(toMid, KEEP, { stamp: STAMP });
-    assert.equal(readJson(dir, MANIFEST_FILE).files['CLAUDE.md'], sha256(Buffer.from(composedText(threeModes, 'mid', 'CLAUDE.md'))));
-    // PoC の CLAUDE.md は違うので、利用者が修正した Karura のファイルとして確認する(ケース 6)
-    assert.equal(decisionOf(plan(threeModes, dir, 'poc'), 'CLAUDE.md'), 'conflict:modified');
+    assert.equal(readJson(dir, MANIFEST_FILE).files[SKILL_A], sha256(Buffer.from(composedText(threeModes, 'mid', SKILL_A))));
+    // PoC の SKILL.md は違うので、利用者が修正した Karura のファイルとして確認する(ケース 6)
+    assert.equal(decisionOf(plan(threeModes, dir, 'poc'), SKILL_A), 'conflict:modified');
   });
 
   test('前回「残す」を選んだファイルは、Karura の版が変わらなくても確認し、「残す」なら前回の答えのまま扱う(仕様書 §7.4)', () => {
@@ -248,9 +240,8 @@ describe('適用(仕様書 §7.9)', () => {
     assert.deepEqual(overwritten.karuraCopies, []);
 
     // Karura の版が変わるなら、利用者が作ったファイルとして確認の対象になる
-    const claudeMdPackage = makeFixturePackage(POC_CLAUDE_MD_PATCH);
-    const changingDir = install(claudeMdPackage, 'large', { 'CLAUDE.md': '# 自分の規約\n' });
-    assert.equal(decisionOf(plan(claudeMdPackage, changingDir), 'CLAUDE.md'), 'conflict:user-created');
+    const changingDir = install(packageRoot, 'large', { [SKILL_A]: '# 自分のスキル\n' });
+    assert.equal(decisionOf(plan(packageRoot, changingDir), SKILL_A), 'conflict:user-created');
   });
 });
 
