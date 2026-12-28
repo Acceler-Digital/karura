@@ -4,6 +4,10 @@ name: CLI テスト
 
 on:
   pull_request:
+  # npm に公開する直前に、cli-npm-publish.yml から呼ぶ
+  workflow_call:
+  # 公開の前に、手で動かして確かめられるようにする
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -11,11 +15,11 @@ permissions:
 jobs:
   test:
     # 利用者の端末の OS によらず動くことを確かめる。
-    # macOS は、GitHub のマシンが不足しやすく PR のたびに待つことになるため、npm に公開する直前に確かめる(cli-npm-publish.yml)
+    # macOS は、GitHub のマシンが不足しやすく PR のたびに待つことになるため、PR では動かさない
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest]
+        os: ${{ fromJSON(github.event_name == 'pull_request' && '["ubuntu-latest", "windows-latest"]' || '["ubuntu-latest", "windows-latest", "macos-latest"]') }}
         # package.json の engines の下限と、最新の LTS
         node: [24, 26]
     runs-on: ${{ matrix.os }}
