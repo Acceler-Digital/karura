@@ -22,7 +22,7 @@ describe('導入先の .gitattributes', () => {
     assertExitCode(runKarura('init', dir, '--mode', 'large'), 0);
     writeFile(dir, 'docs/own.md', '# 利用者のファイル\n');
     assert.equal(spawnSync('git', ['init', '-q'], { cwd: dir }).status, 0);
-    const lfPaths = ['CLAUDE.md', 'CLAUDE.karura.md', '.claude/skills/x/SKILL.md', '.karura/manifest.json', 'scripts/check-markers.sh', 'docs/own.md'];
+    const lfPaths = ['CLAUDE.md', 'CLAUDE.karura.md', '.claude/skills/x/SKILL.md', '.karura/manifest.json', 'scripts/find-unresolved-markers.py', 'docs/own.md'];
     const crlfPaths = ['scripts/run.bat', 'scripts/run.cmd'];
     const result = spawnSync('git', ['check-attr', 'eol', '--', ...lfPaths, ...crlfPaths], { cwd: dir, encoding: 'utf8' });
     assert.equal(result.status, 0, result.stderr);

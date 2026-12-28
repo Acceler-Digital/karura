@@ -35,7 +35,7 @@
     "cli/assets",
     "modes",
     ".claude",
-    "scripts/check-markers.sh",
+    "scripts/find-unresolved-markers.py",
     "scripts/print-current-mode-file.py",
     "CLAUDE.md",
     ".gitattributes"

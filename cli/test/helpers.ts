@@ -17,6 +17,9 @@ export const OWN_CLAUDE_MD = '# 既存の規約\n';
 // 確認でキャンセルしたときの表示
 export const CANCELED = /Canceled\. Nothing was changed\./;
 
+// Python のスクリプトを動かすコマンド。無ければ undefined
+export const PYTHON = ['python3', 'python'].find((command) => spawnSync(command, ['--version']).status === 0);
+
 // Windows ではシンボリックリンクの作成やファイルの権限の扱いが異なるため対象外にする
 export const skipOnWindows = { skip: process.platform === 'win32' };
 // root は権限に関係なく書き込めるため、権限のテストは対象外にする

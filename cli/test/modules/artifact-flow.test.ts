@@ -7,14 +7,13 @@ import { describe, test } from 'node:test';
 import { ArtifactFlowError, readArtifactFlowBoxes } from '../../src/composition/artifact-flow.ts';
 import { PACKAGE_ROOT } from '../../src/composition/package-info.ts';
 import { makeFlowSvg } from '../fixture-package.ts';
-import { makeTempDir } from '../helpers.ts';
+import { PYTHON, makeTempDir } from '../helpers.ts';
 
 const namesOf = (svg: string) => readArtifactFlowBoxes(svg).map(({ name }) => name);
 
 // scripts/generate-artifact-list.py(成果物一覧の生成)は、同じ読み方を Python で持つ(仕様書 §5.10・§11.2)。
 // 2 つがずれないよう、同じ成果物フローを両方で読み、箱の名前・フェーズ・並びが同じになることを確かめる
 const ARTIFACT_LIST_SCRIPT = path.join(PACKAGE_ROOT, 'scripts', 'generate-artifact-list.py');
-const PYTHON = ['python3', 'python'].find((command) => spawnSync(command, ['--version']).status === 0);
 // スクリプトを読み込み、read_flow の結果を [名前, フェーズの番号] の並びで出す。
 // ファイル名にハイフンがあり import できないため、パスから読み込む。日本語は \u の形で出し、OS の文字コードに左右されないようにする
 const READ_FLOW_IN_PYTHON = [

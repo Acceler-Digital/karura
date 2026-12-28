@@ -1,6 +1,7 @@
 // karura init がどのファイルをどう書くか(cli/src/init/)のテスト。
 // 出力は端末でないため、利用者に尋ねる動きやロゴの表示は cli.test.ts で確かめる
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { describe, test } from 'node:test';
@@ -12,6 +13,7 @@ import { MANIFEST_FILE, sha256 } from '../../src/target-project/manifest.ts';
 import { SETTINGS_FILE, addMissing } from '../../src/target-project/settings-merge.ts';
 import {
   OWN_CLAUDE_MD,
+  PYTHON,
   assertExitCode,
   exists,
   homeEnv,
@@ -49,7 +51,7 @@ describe('導入', () => {
       'CLAUDE.md',
       SETTINGS_FILE,
       '.claude/skills/d1-business-requirement-document/SKILL.md',
-      'scripts/check-markers.sh',
+      'scripts/find-unresolved-markers.py',
       'docs/D0.project-management/artifact-flow.drawio.svg',
     ]) {
       assert.ok(FILES_TO_COPY.includes(expected), expected);
@@ -69,8 +71,17 @@ describe('導入', () => {
       assert.equal(manifest.files[file], sha256(content), file);
     }
     if (process.platform !== 'win32') {
-      assert.ok(fs.statSync(path.join(dir, 'scripts/check-markers.sh')).mode & 0o100);
+      assert.ok(fs.statSync(path.join(dir, 'scripts/find-unresolved-markers.py')).mode & 0o100);
     }
+  });
+
+  test('導入先で、docs/ に残っている未確定のマーカーを見つけられる', { skip: PYTHON === undefined && 'Python が無い' }, () => {
+    const dir = makeProject({ 'docs/設計/a.md': '# {{案件名}}と{{顧客名}}\n\n納期は5日【要確認】\n' });
+    assertExitCode(runKarura('init', dir), 0);
+    const result = spawnSync(PYTHON!, [path.join(dir, 'scripts/find-unresolved-markers.py')], { encoding: 'utf8' });
+    assertExitCode(result, 0);
+    assert.match(result.stdout, /プレースホルダのあるファイル ──\r?\n {4}docs\/設計\/a\.md \(2件\): 1行目/);
+    assert.match(result.stdout, /要確認マーカーのあるファイル ──\r?\n {4}docs\/設計\/a\.md \(1件\): 3行目/);
   });
 
   test('存在しないディレクトリを指定すると作成する', () => {
@@ -89,10 +100,10 @@ describe('導入', () => {
   });
 
   test('上書きしたスクリプトの実行権限は、読める人にだけ付ける', skipOnWindows, () => {
-    const dir = makeProject({ 'scripts/check-markers.sh': 'echo old\n' });
-    fs.chmodSync(path.join(dir, 'scripts/check-markers.sh'), 0o600);
+    const dir = makeProject({ 'scripts/find-unresolved-markers.py': 'echo old\n' });
+    fs.chmodSync(path.join(dir, 'scripts/find-unresolved-markers.py'), 0o600);
     assertExitCode(runKarura('init', dir, '--force'), 0);
-    assert.equal(fs.statSync(path.join(dir, 'scripts/check-markers.sh')).mode & 0o777, 0o700);
+    assert.equal(fs.statSync(path.join(dir, 'scripts/find-unresolved-markers.py')).mode & 0o777, 0o700);
   });
 
   test('ホームフォルダには導入しない', () => {
@@ -135,7 +146,7 @@ describe('内容の違う既存のファイル', () => {
   test('残すときに KARURA の版を置く名前は、拡張子の前に .karura を入れる', () => {
     assert.equal(toKaruraCopyPath('CLAUDE.md'), 'CLAUDE.karura.md');
     assert.equal(toKaruraCopyPath('.claude/skills/d1-actor-list/SKILL.md'), '.claude/skills/d1-actor-list/SKILL.karura.md');
-    assert.equal(toKaruraCopyPath('scripts/check-markers.sh'), 'scripts/check-markers.karura.sh');
+    assert.equal(toKaruraCopyPath('scripts/find-unresolved-markers.py'), 'scripts/find-unresolved-markers.karura.py');
     assert.equal(toKaruraCopyPath('.gitignore'), '.gitignore.karura');
   });
 });
@@ -170,7 +181,7 @@ describe('書き込めない場所があると、--force を付けても止ま�
     fs.symlinkSync(outsideDir, path.join(dir, 'scripts'));
     const result = runKarura('init', dir);
     assertExitCode(result, 1);
-    assert.match(result.stderr, /scripts\/check-markers\.sh \(scripts is a symbolic link\)/);
+    assert.match(result.stderr, /scripts\/find-unresolved-markers\.py \(scripts is a symbolic link\)/);
     assert.deepEqual(fs.readdirSync(outsideDir), []);
     assert.deepEqual(fs.readdirSync(dir), ['scripts']);
   });
@@ -197,7 +208,7 @@ describe('書き込めない場所があると、--force を付けても止ま�
     const dir = makeProject({ scripts: 'not a directory\n' });
     const result = runKarura('init', dir, '--force');
     assertExitCode(result, 1);
-    assert.match(result.stderr, /scripts\/check-markers\.sh \(scripts is not a directory\)/);
+    assert.match(result.stderr, /scripts\/find-unresolved-markers\.py \(scripts is not a directory\)/);
     assert.deepEqual(fs.readdirSync(dir), ['scripts']);
   });
 
@@ -208,7 +219,7 @@ describe('書き込めない場所があると、--force を付けても止ま�
     try {
       const result = runKarura('init', dir);
       assertExitCode(result, 1);
-      assert.match(result.stderr, /scripts\/check-markers\.sh \(no write permission for scripts\)/);
+      assert.match(result.stderr, /scripts\/find-unresolved-markers\.py \(no write permission for scripts\)/);
       assert.deepEqual(fs.readdirSync(dir), ['scripts']);
     } finally {
       fs.chmodSync(readOnlyDir, 0o755);

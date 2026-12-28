@@ -42,7 +42,7 @@ KARURAは、Acceler DigitalのAI駆動開発の知見を体系化した、エン
 | **プロジェクト共通規約** | [CLAUDE.md](CLAUDE.md) | プレースホルダ・ID表記・文体などの横断規約。Claude Codeが常に読み込み、各スキルの生成・更新時に適用。 |
 | **成果物フロー** | [modes/large/artifact-flow.drawio.svg](modes/large/artifact-flow.drawio.svg) | 全成果物のinput/outputの依存関係・生成順の定義。モードごとに`modes/<モードID>/`に置き、導入すると、選んだモードのものが`docs/D0.project-management/`に入る |
 | **表記規約フック** | [.claude/hooks/lint-text-style.py](.claude/hooks/lint-text-style.py) | Markdownの作成・編集直後に、和欧間スペースの自動修正やリンク切れの検出を行うClaude Codeのフック |
-| **補助スクリプト** | [scripts/](scripts/) | 成果物に残った要確認マーカー・プレースホルダの集計(`check-markers.sh`)、成果物フローとスキルからの成果物一覧CSVの生成(`generate-artifact-list.py`) |
+| **補助スクリプト** | [scripts/](scripts/) | 成果物に残った要確認マーカー・プレースホルダの集計(`find-unresolved-markers.py`)、成果物フローとスキルからの成果物一覧CSVの生成(`generate-artifact-list.py`) |
 | **karuraコマンド** | [cli/](cli/) | 上記一式を自分のプロジェクトに導入するCLI。`npm install -g @acceler-digital/karura`でインストールし、`karura init`で導入する。導入後は`karura mode`でモードを切り替えられる。 |
  
 ## 成果物フロー
@@ -88,9 +88,8 @@ KARURAの利用に必要なツールは以下の通りです。用途に応じ�
 | --- | --- | --- |
 | [Claude Code](https://code.claude.com/) | 成果物の生成・更新(必須) | — |
 | `git` | バージョン管理(必須) | 通常はプリインストール済み |
-| `bash` | 補助スクリプト(マーカー集計 等)の実行 | macOS / Linuxは標準搭載。**WindowsはWSLまたはGit Bashが必要** |
 | [Node.js](https://nodejs.org/) 24以降 | `karura`コマンドの実行(導入時のみ) | 導入したファイルの利用には不要 |
-| [Python](https://www.python.org/) 3.9以降 | 表記規約フック(`.claude/hooks/lint-text-style.py`)・成果物一覧の生成スクリプトの実行 | 未導入でも成果物は生成できるが、和欧間スペースの自動修正やリンク切れの検出が行われない。macOSはXcode Command Line Toolsに同梱。**Windowsは`python3`コマンドで起動できるようにする必要がある** |
+| [Python](https://www.python.org/) 3.9以降 | モードで分かれているスキルの読み込み(必須)、表記規約フック(`.claude/hooks/lint-text-style.py`)・補助スクリプト(マーカー集計・成果物一覧の生成)の実行 | 未導入だと、モードで分かれているスキル(ビジネス要件定義書 等)を使えず、和欧間スペースの自動修正やリンク切れの検出も行われない。macOSはXcode Command Line Toolsに同梱。**Windowsは`python3`コマンドで起動できるようにする必要がある** |
 
 ### 1. karuraコマンドをインストールする
 
@@ -112,7 +111,7 @@ cd <自分のプロジェクト>
 karura init
 ```
 
-`.claude/`配下一式(スキル定義・テンプレート、表記規約フック、Claude Codeの設定)、共通規約(`CLAUDE.md`)、成果物フロー(`docs/D0.project-management/`)、補助スクリプト(`scripts/check-markers.sh`)がコピーされます。スキル定義・テンプレートは、プロジェクトの特性に合わせてカスタマイズして使う前提です。
+`.claude/`配下一式(スキル定義・テンプレート、表記規約フック、Claude Codeの設定)、共通規約(`CLAUDE.md`)、成果物フロー(`docs/D0.project-management/`)、補助スクリプト(`scripts/find-unresolved-markers.py`)がコピーされます。スキル定義・テンプレートは、プロジェクトの特性に合わせてカスタマイズして使う前提です。
 
 - **モードを選べます。** プロジェクトの規模に合わせて、大規模(`large`)・中小規模(`medium`)・PoC(`poc`)のモードがあります。`karura init --mode poc`のように`--mode`で指定します。指定しなければ、ターミナルで実行したときはどのモードにするかを尋ね、それ以外のときは大規模(`large`)で導入します。モードは後から変えられます([モードを変える](#モードを変える)を参照)。
 - **既存のファイルは、確認してから扱います。** 同じパスに内容の異なるファイルがあると、どうするかを尋ねます。既存のファイルを残してKARURAの版を別名(例: `CLAUDE.karura.md`)で置く、KARURAの版で上書きする、何もせずにやめる、の3つから選べます。尋ねずに上書きする場合は`--force`を付けます。`.claude/settings.json`だけは例外で、既存の設定を残したままKARURAの設定を足します。
@@ -176,13 +175,13 @@ karura mode medium
  
 ### 要確認マーカーの集計
  
-AIは自身で生成した内容に自信がない場合、要確認マーカーを付けます。[docs/](docs/) 配下に残っている未確定マーカー(プレースホルダ`{{xxx}}`と要確認マーカー`要確認`)の件数・該当ファイルを以下で集計できます。レビュー時の気付き支援用で、CIでfailさせる目的ではありません(スクリプトは常にexit 0)。
+AIは自身で生成した内容に自信がない場合、要確認マーカーを付けます。`docs/`配下に残っている未確定マーカー(プレースホルダ`{{xxx}}`と要確認マーカー`要確認`)の件数・該当ファイル・行番号を以下で集計できます。レビュー時の気付き支援用で、CIでfailさせる目的ではありません(スクリプトは常にexit 0)。
  
 ```bash
-bash scripts/check-markers.sh
+python3 scripts/find-unresolved-markers.py
 ```
  
-スクリプトは [scripts/check-markers.sh](scripts/check-markers.sh) です。マーカー記法は [CLAUDE.md](CLAUDE.md) §1〜§3を参照してください。
+スクリプトは [scripts/find-unresolved-markers.py](scripts/find-unresolved-markers.py) です。マーカー記法は [CLAUDE.md](CLAUDE.md) §1〜§3を参照してください。
 
 ### 成果物一覧の生成
 
@@ -231,7 +230,7 @@ python3 scripts/generate-artifact-list.py
 │   ├── medium/                    # 中小規模の成果物フロー
 │   └── poc/                       # PoCの成果物フロー
 ├── scripts/
-│   ├── check-markers.sh           # 未確定マーカー集計
+│   ├── find-unresolved-markers.py # 未確定マーカー集計
 │   └── generate-artifact-list.py  # 成果物一覧CSVの生成
 ├── CLAUDE.md                      # 横断規約(プレースホルダ・ID 表記・文体 等)
 ├── CONTRIBUTING.md                # コントリビューションガイド(CLA への同意 等)
