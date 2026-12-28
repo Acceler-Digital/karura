@@ -23,7 +23,8 @@ export const skipOnWindows = { skip: process.platform === 'win32' };
 export const skipOnWindowsOrRoot = { skip: process.platform === 'win32' || process.getuid?.() === 0 };
 
 // テストで作るフォルダは、すべてこの下に作り、終わったら消す
-const TEST_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), 'karura-test-'));
+// Macの一時フォルダ(/var/...)は/private/var/...の別名で、karuraは実際のパスを表示するため、テストでも実際のパスを使う
+const TEST_ROOT = fs.realpathSync.native(fs.mkdtempSync(path.join(os.tmpdir(), 'karura-test-')));
 after(() => fs.rmSync(TEST_ROOT, { recursive: true, force: true }));
 let tempDirCount = 0;
 export const makeTempDir = () => fs.mkdtempSync(path.join(TEST_ROOT, `${tempDirCount++}-`));
