@@ -12,10 +12,7 @@ artifacts-ja:
 - AIDD成果物フローの**最上流**となる成果物であるビジネス要件定義書(BRD)を作成するスキル。この成果物はすべての下流成果物の根拠となる。
 
 ## inputする成果物
-
-| 成果物のパス | 内容 |
-|---|---|
-| `docs/D1.business-requirements/business-requirement-document.md` | 既存BRD(更新・レビュー時のみ参照。新規作成時は未存在) |
+なし
 
 ## outputする成果物
 
