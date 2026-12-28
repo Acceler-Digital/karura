@@ -265,6 +265,17 @@ describe('成果物の判定(仕様書 §7.5)', () => {
     });
   });
 
+  test('スキルの modes/ のうち、新旧のモードで使うファイルが違うときだけ、作り方が変わる成果物にする', () => {
+    const packageWithModes = makeFixturePackage({
+      '.claude/skills/skill-c/modes/large/template.md': '# どのモードでも同じ\n',
+      '.claude/skills/skill-c/modes/poc/template.md': '# どのモードでも同じ\n',
+      '.claude/skills/skill-d/modes/large/template.md': '# 大規模\n',
+      '.claude/skills/skill-d/modes/poc/template.md': '# PoC\n',
+    });
+    const dir = install(packageWithModes, 'large', { 'docs/reqs/common.md': '# C\n', 'docs/d.md': '# D\n' });
+    assert.deepEqual(plan(packageWithModes, dir).artifacts.changed, [{ path: 'docs/d.md', name: '成果物D', skill: 'skill-d' }]);
+  });
+
   test('移すと答えたら、使わなくなる成果物を退避用のフォルダへ移す', () => {
     const dir = projectWithArtifacts();
     const result = applyModeChange(plan(packageRoot, dir), { moveUnusedArtifacts: true }, { stamp: STAMP });

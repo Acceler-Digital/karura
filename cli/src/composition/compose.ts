@@ -38,6 +38,8 @@ export interface BaseFiles {
 
 /** 合成の結果 */
 export interface Composition {
+  /** 合成したモードの ID */
+  mode: string;
   /** 導入先に書くファイル。パスの辞書順(Unicode のコードポイント順) */
   files: ComposedFile[];
   /** そのモードの成果物フローの成果物の箱(仕様書 §5.10 の並び) */
@@ -263,7 +265,7 @@ export function composeMode(mode: string, packageRoot = PACKAGE_ROOT, base?: Bas
   stopIfFailed();
 
   // 6. パスの辞書順に並べる
-  return { files: [...files.values()].sort((a, b) => compareCodePoints(a.path, b.path)), boxes, skillOfArtifact, base: baseFiles };
+  return { mode, files: [...files.values()].sort((a, b) => compareCodePoints(a.path, b.path)), boxes, skillOfArtifact, base: baseFiles };
 }
 
 /** モードを合成し、導入先に書くファイルをパスの辞書順で返す。失敗したときは ComposeError を投げる */

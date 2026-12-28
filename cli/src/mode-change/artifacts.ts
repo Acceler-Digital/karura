@@ -70,13 +70,27 @@ function listModeArtifacts(composition: Composition): ModeArtifact[] {
   return artifacts;
 }
 
-// スキルのフォルダ配下のファイルが、新旧のモードで違うか
+// スキルのファイルのうち、そのモードで使うものの内容を、名前から引けるようにする。
+// <スキル>/modes/ には、どのモードで導入しても全モードのファイルが入る。使うのはそのモードのものだけなので、ほかは除き、
+// 新旧のモードで見比べられるよう、名前からモード ID を外す
+function readSkillFilesInUse({ mode, files }: Composition, skill: string): Map<string, Buffer> {
+  const allModesDir = `${path.posix.dirname(skillFile(skill))}/modes/`;
+  const modeDir = `${allModesDir}${mode}/`;
+  const contents = new Map<string, Buffer>();
+  for (const file of files) {
+    if (skillOf(file.path) !== skill) continue;
+    if (file.path.startsWith(modeDir)) contents.set(allModesDir + file.path.slice(modeDir.length), file.content);
+    else if (!file.path.startsWith(allModesDir)) contents.set(file.path, file.content);
+  }
+  return contents;
+}
+
+// 成果物を作るスキルか、そのスキルが使うファイルが、新旧のモードで違うか
 function hasSkillChanged(oldComposition: Composition, newComposition: Composition, oldSkill: string, newSkill: string): boolean {
   if (oldSkill !== newSkill) return true;
-  const filesOf = (composition: Composition) => composition.files.filter((file) => skillOf(file.path) === newSkill);
-  const oldFiles = filesOf(oldComposition);
-  const newFiles = filesOf(newComposition);
-  return oldFiles.length !== newFiles.length || oldFiles.some((file, index) => file.path !== newFiles[index]!.path || !file.content.equals(newFiles[index]!.content));
+  const oldFiles = readSkillFilesInUse(oldComposition, oldSkill);
+  const newFiles = readSkillFilesInUse(newComposition, newSkill);
+  return oldFiles.size !== newFiles.size || [...oldFiles].some(([name, content]) => !newFiles.get(name)?.equals(content));
 }
 
 // 導入先の docs/ 配下のファイルを、導入先からの相対パスで並べる。シンボリックリンクは含めない
