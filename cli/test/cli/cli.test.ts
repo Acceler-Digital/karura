@@ -79,23 +79,36 @@ describe('ロゴ', () => {
     const afterEdit = runKaruraInTerminal({ input: '1\n' }, 'init', dir);
     assertExitCode(afterEdit, 0);
     assert.doesNotMatch(afterEdit.stdout, TAGLINE);
-
-    // 既存のファイルの扱いを選んで、初めて導入するとき
-    const withOwnFile = runKaruraInTerminal({ input: '1\n' }, 'init', makeProject({ 'CLAUDE.md': OWN_CLAUDE_MD }), ...MODE_LARGE);
-    assertExitCode(withOwnFile, 0);
-    assert.match(withOwnFile.stdout, TAGLINE);
   });
 
-  test('導入できないときは表示しない', () => {
+  test('最初に尋ねる前に、1 回だけ表示する', () => {
+    const ownFile = { 'CLAUDE.md': OWN_CLAUDE_MD };
+    for (const [input, args, firstQuestion] of [
+      // モードと、既存のファイルの扱いの両方を尋ねるとき
+      ['1\n1\n', [], 'Which mode do you want to use?'],
+      // 既存のファイルの扱いだけを尋ねるとき
+      ['1\n', MODE_LARGE, 'The following files already exist'],
+    ] as const) {
+      const result = runKaruraInTerminal({ input }, 'init', makeProject(ownFile), ...args);
+      assertExitCode(result, 0);
+      const [beforeLogo, afterLogo, ...rest] = result.stdout.split(TAGLINE);
+      assert.equal(beforeLogo?.includes(firstQuestion), false, firstQuestion);
+      assert.equal(afterLogo?.includes(firstQuestion), true, firstQuestion);
+      assert.deepEqual(rest, [], 'ロゴは 1 回だけ');
+    }
+  });
+
+  test('尋ねずに失敗するときは表示しない', () => {
     const homeDir = makeTempDir();
     const home = runKaruraInTerminal({ env: homeEnv(homeDir) }, 'init', homeDir);
     assertExitCode(home, 1);
     assert.doesNotMatch(home.stdout, TAGLINE);
 
-    // 衝突して、キャンセルを選んだとき
-    const dir = makeProject({ 'CLAUDE.md': OWN_CLAUDE_MD });
-    for (const args of [['init', dir, ...MODE_LARGE], ['init', dir, '--dry-run']]) {
-      const conflicted = runKaruraInTerminal({ input: '3\n' }, ...args);
+    // 上書きもできない衝突があるときと、--dry-run で衝突を示すとき
+    const withDirectory = makeProject({ 'CLAUDE.md/note.md': '' });
+    const withOwnFile = makeProject({ 'CLAUDE.md': OWN_CLAUDE_MD });
+    for (const args of [['init', withDirectory, ...MODE_LARGE], ['init', withOwnFile, '--dry-run']]) {
+      const conflicted = runKaruraInTerminal({}, ...args);
       assertExitCode(conflicted, 1);
       assert.doesNotMatch(conflicted.stdout, TAGLINE, args.join(' '));
     }

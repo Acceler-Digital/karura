@@ -131,12 +131,8 @@ async function chooseConflictResolution(conflicts: ConflictStep[]): Promise<Conf
   return (await chooseByNumber(CONFLICT_CHOICES, { question: SELECT_OPTION, defaultValue: 'cancel' })) ?? 'cancel';
 }
 
-/**
- * 未導入で --mode が無いときに、導入するモードを決める(仕様書 §6.4)。端末なら選ばせ、
- * 尋ねられないとき(端末でない・--dry-run)は既定のモードにする。キャンセルなら null を返す
- */
-async function chooseMode(modeList: ModeList, { dryRun }: { dryRun: boolean }): Promise<string | null> {
-  if (!canAsk() || dryRun) return modeList.default;
+/** 導入するモードを選ばせる(仕様書 §6.4)。キャンセルなら null を返す */
+async function chooseMode(modeList: ModeList): Promise<string | null> {
   console.log('Which mode do you want to use?');
   const choices = modeList.modes.map((mode) => ({ value: mode.id, label: formatMode(mode), description: mode.description }));
   const chosen = await chooseByNumber(choices, { question: SELECT_OPTION, defaultValue: modeList.default });
@@ -191,8 +187,24 @@ export async function runInit(
       suggestedCommand: `karura init${dirArgument} --mode ${requestedMode} --dry-run`,
     });
   }
-  // 使うモードを決める(仕様書 §6.4)。今のモード・--mode のモードの順に使い、どちらも無ければ選ばせる
-  const mode = currentMode ?? requestedMode ?? (await chooseMode(modeList, { dryRun }));
+  const asksUser = canAsk() && !dryRun;
+  // ロゴは、初めて導入するときだけ、最初に尋ねる前に表示する。尋ねることが無ければ、書き込む前に表示する。
+  // - 尋ねずに失敗するときは表示しない: ロゴのあとにエラーだけが出ると、成功したように見えてしまう
+  // - 導入済みのフォルダで再実行したときは表示しない: 毎回の演出は煩わしい
+  let showsLogo = !installedBefore;
+  const showLogoOnce = async () => {
+    if (!showsLogo) return;
+    showsLogo = false;
+    await showBanner(VERSION);
+  };
+
+  // 使うモードを決める(仕様書 §6.4)。今のモード・--mode のモードの順に使う。
+  // どちらも無ければ選ばせ、尋ねられないとき(端末でない・--dry-run)は既定のモードにする
+  let mode = currentMode ?? requestedMode ?? (asksUser ? null : modeList.default);
+  if (mode === null) {
+    await showLogoOnce();
+    mode = await chooseMode(modeList);
+  }
   if (mode === null) {
     console.log(CANCELED);
     return EXIT_CODE.FAILURE;
@@ -203,7 +215,8 @@ export async function runInit(
   let conflicts = steps.filter((step) => step.action === 'conflict');
   // 衝突が内容の違う既存のファイルだけなら、上書きするか・KARURA の版を別名で置くか・やめるかを尋ねる。
   // 尋ねられないとき(入出力が端末でない)は、衝突として止める
-  if (!dryRun && canAsk() && conflicts.length > 0 && conflicts.every((step) => step.forceable)) {
+  if (asksUser && conflicts.length > 0 && conflicts.every((step) => step.forceable)) {
+    await showLogoOnce();
     const resolution = await chooseConflictResolution(conflicts);
     if (resolution === 'cancel') {
       console.log(CANCELED);
@@ -217,10 +230,7 @@ export async function runInit(
   closePrompts();
   const hasConflicts = conflicts.length > 0;
 
-  // ロゴは、初めて導入するときだけ表示する。
-  // - 導入できないとき: 演出のあとにエラーが出ると、成功したように見えてしまう
-  // - 導入済みのフォルダで再実行したとき: 毎回の演出は煩わしい
-  if (!hasConflicts && !installedBefore) await showBanner(VERSION);
+  if (!hasConflicts) await showLogoOnce();
   const modeDefinition = findMode(modeList, mode);
   if (dryRun) {
     printPlan(steps, targetDir, modeDefinition);
