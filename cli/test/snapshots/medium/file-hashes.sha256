@@ -51,7 +51,7 @@ fe58e76304289552f7c32c43fa4222ce47bb7aee5090d8ee91aa0a393fc7b345  .claude/skills
 5bccfbe58e7ed0d73bade392d5aa45fc696e347f5cf1be87ee3df454fe57171c  .claude/skills/d3-c4-level2-container/modes/poc/input-artifacts.md
 84ce9177544a1d0df47c06d195a24f6b0dbfdce7e31974732f3c8ecd99c81005  .claude/skills/d3-c4-level2-container/template.drawio.svg
 811508acc163386723374343b6c57fcb9d1fbb78402be0719c227430d3251acb  .claude/skills/d3-c4-level2-container/template.md
-eb7096523b4db27a3aed243db1eb250530e8907aef14a5f31990b0b2ebcae875  .claude/skills/d3-c4-level2-sequences/SKILL.md
+c60280f1a3e3ddec14b05d92318fdf7efab1cf3613a5d4d5d025388c937ed681  .claude/skills/d3-c4-level2-sequences/SKILL.md
 cac1c61c0f5a7dc2f2adce0b0731187b44fbddb3d867a787d1acb1549d1f4578  .claude/skills/d3-c4-level2-sequences/modes/large/input-artifacts.md
 1f7e191afa7a28767bb4b770313bd4efe1725ade4cd3ebfc5847976d048f28cb  .claude/skills/d3-c4-level2-sequences/modes/medium/input-artifacts.md
 57fbcb0ec38424d523684f768c0216e19015d4769b9835b993ea1346f637c29d  .claude/skills/d3-c4-level2-sequences/modes/poc/input-artifacts.md
@@ -76,7 +76,7 @@ bba33eb2e5bfcf017d65952b51671ede8c61e8950e88f362c502c610be9da64e  .claude/skills
 1dec01ba36c3fc14fe7ea18bea1ccbabd14f6240ece4f09986b46fb9375ac9d6  .claude/skills/d9-test-specification/template.md
 9153e2e7563b0f5541d7630aa980db6bc7013c04ab762c6f817cd931bc56062b  .claude/skills/karura-mode/SKILL.md
 b76df159bc8836c2dc77e6e7c29805de74171c2b1909901fb0a98ddbc9684404  .gitattributes
-b66409a8f4af93705be8349b16f6122a4f23a320abf11f7416f3d5ef724fc048  CLAUDE.md
+b6a5540d51113e0555f019021e2631d45d7f8f845e570487a980fed2f9c7395e  CLAUDE.md
 77ec6c5b21bbbe22fb51651b205c9dd3d9812e3ad0c8c78538226205e432de5e  docs/D0.project-management/artifact-flow.drawio.svg
 c82713c0bbd6d4a672a71d58f4bdadcd7de8a64b344c3e4c428252d70464e43b  scripts/check-markers.sh
 9ec457da3b4f7674b97cf55e9213a46b128e3dbbc31acc122540dda0022b8a6a  scripts/print-current-mode-file.py
