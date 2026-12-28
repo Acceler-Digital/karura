@@ -5,3 +5,5 @@
 | `docs/D1.business-requirements/use-case-list.md` | ユースケース一覧。ファイルの分割単位と、UCのID・名称・主アクター・トリガ |
 | `docs/D1.business-requirements/poc-requirement-document.md`(想定パス・未作成) | PoC要求仕様書。当該UCの事前条件・事後条件、正常系の判定と順序、ガード節の根拠 |
 | `docs/D2.system-requirements/function-list.md` | 機能一覧。§機能との対応の機能ID・機能名と、突き合わせに使う関連UC |
+| `docs/D2.system-requirements/screen-list.md` | 画面一覧。人の操作と応答に書く画面名の定義元 |
+| `docs/D2.system-requirements/screen-flow-diagrams/*.md` | 画面遷移図。人が画面を移る順序の根拠 |
