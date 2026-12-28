@@ -4,7 +4,8 @@
 # リリースの手順:
 #   1. package.json の version を上げる PR を作り、main にマージする
 #   2. GitHub でリリースを作る。タグは v<version>(例: v0.2.1)
-#   3. このワークフローが型チェックとテストをしてから、npm に公開待ちとして上げる(公開するファイルは、上げる直前にビルドする)
+#   3. このワークフローが型チェックとテスト(macOS でも動かす)をしてから、npm に公開待ちとして上げる(公開するファイルは、上げる直前にビルドする)
+#      macOS のマシンが足りずにテストが始まらないまま失敗したら、失敗したジョブだけをやり直す
 #   4. npmjs.com の Staged Packages で、2FA で承認する
 #
 # npm 側の Trusted Publishing は、このファイル名(cli-npm-publish.yml)と環境名(npm)に限定して登録する。
@@ -19,7 +20,21 @@ permissions:
   contents: read
 
 jobs:
+  test-on-macos:
+    runs-on: macos-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          check-latest: true
+      - run: npm ci --ignore-scripts
+      - run: npm test
+
   publish:
+    needs: test-on-macos
     runs-on: ubuntu-latest
     environment: npm
     permissions:

@@ -10,17 +10,14 @@ permissions:
 
 jobs:
   test:
-    # 利用者の端末の OS によらず動くことを、Linux・Windows・macOS で確かめる
+    # 利用者の端末の OS によらず動くことを確かめる。
+    # macOS は、GitHub のマシンが不足しやすく PR のたびに待つことになるため、npm に公開する直前に確かめる(cli-npm-publish.yml)
     strategy:
       fail-fast: false
       matrix:
-        os: [ubuntu-latest, windows-latest, macos-latest]
+        os: [ubuntu-latest, windows-latest]
         # package.json の engines の下限と、最新の LTS
         node: [24, 26]
-        # GitHub の macOS のマシンは不足しやすく、順番が来ないまま失敗になることがあるため、1 つだけにする
-        exclude:
-          - os: macos-latest
-            node: 24
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1

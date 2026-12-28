@@ -1,0 +1,11 @@
+#!/bin/sh
+# git push の前に、型チェックと全テストを動かす。失敗したら push を止める。
+# 使うには、リポジトリの中で 1 回だけ次を実行する。
+#   npm ci --ignore-scripts
+#   git config core.hooksPath .githooks
+
+# Git は、このリポジトリを指す環境変数(GIT_DIR など)をフックに渡す。
+# 残したままだと、テストが一時フォルダで動かす git まで、このリポジトリを操作してしまう
+unset $(git rev-parse --local-env-vars)
+
+npm run typecheck && npm test
