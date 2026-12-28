@@ -14,6 +14,8 @@ const MODE_ID = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 export interface ModeDefinition {
   id: string;
   label: string;
+  /** 日本語の表示名。CLI の表示は英語だが、モードを選ばせるときは、どのモードかが日本語でも分かるように添える */
+  labelJa: string;
   description: string;
   notice: string;
 }
@@ -39,7 +41,7 @@ function findModeListProblems(value: unknown): string[] {
   const ids: string[] = [];
   for (const [index, mode] of modes.entries()) {
     const entry = (mode ?? {}) as Record<string, unknown>;
-    for (const key of ['id', 'label', 'description', 'notice']) {
+    for (const key of ['id', 'label', 'labelJa', 'description', 'notice']) {
       if (typeof entry[key] !== 'string' || entry[key] === '') problems.push(`"modes[${index}].${key}" must be a non-empty string`);
     }
     if (typeof entry.id !== 'string') continue;

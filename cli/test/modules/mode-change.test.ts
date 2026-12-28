@@ -185,7 +185,7 @@ describe('適用(仕様書 §7.9)', () => {
 
   test('取り込んで消した *.karura.* の元のファイルは、以後、Karura の版が変われば修正したファイルとして確認する(仕様書 §7.4)', () => {
     // 部品を持たない(large と同じ中身の)モード mid を足したパッケージ。PoC だけ skill-a の SKILL.md が違う
-    const modes = { ...MODES, modes: [...MODES.modes, { id: 'mid', label: 'Mid', description: 'For tests.', notice: 'Mid notice.' }] };
+    const modes = { ...MODES, modes: [...MODES.modes, { id: 'mid', label: 'Mid', labelJa: '中', description: 'For tests.', notice: 'Mid notice.' }] };
     const threeModes = makeFixturePackage({ 'modes/modes.json': JSON.stringify(modes) });
     const dir = install(threeModes, 'large', { [SKILL_A]: '# 自分のスキル\n' });
     fs.rmSync(path.join(dir, '.claude/skills/skill-a/SKILL.karura.md'));

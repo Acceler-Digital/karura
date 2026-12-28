@@ -33,8 +33,8 @@ argument-hint: "[モードID]"
 {
   "current": "large",
   "modes": [
-    { "id": "large", "label": "Large-scale development", "description": "...", "notice": "..." },
-    { "id": "poc", "label": "PoC", "description": "...", "notice": "..." }
+    { "id": "large", "label": "Large-scale development", "labelJa": "大規模開発", "description": "...", "notice": "..." },
+    { "id": "poc", "label": "PoC", "labelJa": "PoC開発", "description": "...", "notice": "..." }
   ]
 }
 ```
