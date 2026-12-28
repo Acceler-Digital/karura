@@ -3,7 +3,6 @@ name: d1-user-story-list
 description: ユーザーストーリー一覧の新規作成・更新を支援する。利用者の要求を「誰が・何を・なぜ」の形で1行ずつ並べるD1成果物。プロダクト要求仕様書(PoCではPoC要求仕様書)の整備後、ユースケース一覧の作成前に呼び出す。
 artifacts-ja:
   - ユーザーストーリー一覧
-allowed-tools: Bash(python3 -I "${CLAUDE_PROJECT_DIR}/scripts/print-current-mode-file.py" *)
 ---
 
 # D1: ユーザーストーリー一覧
@@ -17,7 +16,16 @@ allowed-tools: Bash(python3 -I "${CLAUDE_PROJECT_DIR}/scripts/print-current-mode
 
 ## インプットする成果物
 
-!`python3 -I "${CLAUDE_PROJECT_DIR}/scripts/print-current-mode-file.py" "${CLAUDE_SKILL_DIR}" input-artifacts.md`
+存在するものだけを読む。
+
+| 成果物のパス | 内容 |
+|---|---|
+| `docs/D1.business-requirements/domain-requirements/*.md` | ドメイン要求仕様書群とドメイン共通要求仕様書。ストーリーの元になる要求 |
+| `docs/D1.business-requirements/product-requirement-document.md` | プロダクト要求仕様書。本システムを直接使うアクターの範囲(§体験設計)。ドメイン要求仕様書群が無いときは、ストーリーの元になる要求 |
+| `docs/D1.business-requirements/poc-requirement-document.md`(想定パス・未作成) | PoC要求仕様書。プロダクト要求仕様書が無いときの、ストーリーの元になる要求とアクターの根拠 |
+| `docs/D1.business-requirements/domain-definition-document.md` | ドメイン定義書。並び順の根拠(§一覧) |
+| `docs/D1.business-requirements/actor-list.md` | アクター一覧。アクターの根拠 |
+| `docs/D1.business-requirements/business-requirement-document.md` | ビジネス要件定義書。スコープとフェーズ2の境界 |
 
 ## アウトプットする成果物
 
@@ -27,15 +35,15 @@ allowed-tools: Bash(python3 -I "${CLAUDE_PROJECT_DIR}/scripts/print-current-mode
 
 ## アウトプットに使用するテンプレート
 
-```markdown
-!`python3 -I "${CLAUDE_PROJECT_DIR}/scripts/print-current-mode-file.py" "${CLAUDE_SKILL_DIR}" template.md`
-```
+| テンプレートのパス | 内容 |
+|---|---|
+| `.claude/skills/d1-user-story-list/template.md` | ユーザーストーリー一覧 テンプレート |
 
 ## 処理
 
 ### 1. 分岐する
 
-- もし「ストーリーの元になる要求」の成果物が存在しないなら、先に作成が必要な旨を伝えて終了する。
+- もしストーリーの元になる要求の成果物が1つも存在しないなら、先に作成が必要な旨を伝えて終了する。
 - そうでなく、`docs/D1.business-requirements/user-story-list.md`が存在しないなら、§2(新規作成)に進む。
 - それ以外なら、§3(更新)に進む。
 
@@ -43,25 +51,25 @@ allowed-tools: Bash(python3 -I "${CLAUDE_PROJECT_DIR}/scripts/print-current-mode
 
 #### 2.1 ストーリーを導く
 
-「ストーリーの元になる要求」の成果物から、業務のルールと、業務運用のイレギュラー対応を拾う。それぞれを「誰が・何を・なぜ・何をもって完了とするか」に分け、1つ以上のストーリーにする。
+ストーリーの元になる要求の成果物から、業務のルールと、業務運用のイレギュラー対応を拾う。それぞれを「誰が・何を・なぜ・何をもって完了とするか」に分け、1つ以上のストーリーにする。
 
 ログインや通知のように、特定の業務に属さない要求もストーリーにする。
 
 #### 2.2 並べる
 
-「並び順の根拠」の成果物に出てくる業務の順に並べる。特定の業務に属さないストーリーは最後にまとめる。
+ドメイン定義書 §一覧の順に並べる。ドメイン定義書が無いなら、ストーリーの元にした成果物に出てくる業務の順に並べる。特定の業務に属さないストーリーは最後にまとめる。
 
 #### 2.3 各列を埋める
 
 | 列 | 埋め方 |
 |---|---|
 | **ID** | `US-<連番>`。並び順どおりに1から振る |
-| **アクター(As a)** | 「アクターの根拠」の成果物にあるアクター |
+| **ドメイン / 区分** | 元になった要求のドメイン名または業務名。特定の業務に属さなければ`横断` |
+| **アクター(As a)** | `アクター名: ACT-N`。アクター一覧が無いなら、アクター名だけを書く |
 | **やりたいこと(I want)** | 業務でやりたいこと |
 | **なぜなら(So that)** | それで得られる業務上の価値 |
 | **Acceptance Criteria** | 完了と言える条件を1〜3項目。セルの中の改行は`<br>`、項目の先頭は`・`とする。Given-When-Thenのような詳しい条件は書かない |
-
-この表に無い列は、テンプレートのプレースホルダとHINTに従って埋める。
+| **紐づく要求ID** | 元になった要求のID。上流にIDが無いなら、元になった章の名前を書く。1つの行には、ドメイン要求のIDとドメイン共通要求のIDのどちらか一方だけを書き、両方が要るならストーリーを分ける |
 
 後の段階で導入するストーリーには、上流の表記に合わせて`[フェーズ2]`を付ける。
 
@@ -73,7 +81,7 @@ allowed-tools: Bash(python3 -I "${CLAUDE_PROJECT_DIR}/scripts/print-current-mode
 ## 完成時のセルフチェック
 
 - 上流の業務のルールとイレギュラー対応が、すべて1つ以上のストーリーになっている
-- 「アクターの根拠」の成果物にある、本システムを直接使うアクターが、すべて1つ以上のストーリーに現れている
+- 本システムを直接使うアクターが、すべて1つ以上のストーリーに現れている
 - 表に書いた上流のIDが、すべて上流に実在する
 - `US-*`に重複が無く、更新時は既存のIDとストーリーの対応が変わっていない
 - `{{`が残っていない
